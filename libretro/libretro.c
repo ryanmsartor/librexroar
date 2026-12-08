@@ -32,8 +32,8 @@ static retro_environment_t environ_cb;
 #define AUDIO_BLOCK_FRAMES 1024
 #define AUDIO_QUEUE_FRAMES 16384
 #define AUDIO_FRAME_FRAMES 882
-#define VIDEO_WIDTH 640
-#define VIDEO_HEIGHT 480
+#define VIDEO_MAX_WIDTH 736
+#define VIDEO_MAX_HEIGHT 552
 #define VIDEO_VIEWPORT_WIDTH 800
 #define VIDEO_VIEWPORT_HEIGHT 300
 
@@ -45,10 +45,14 @@ struct libretro_ao {
 	unsigned queue_frames;
 };
 
-static uint32_t frame[640 * 480];
+static uint32_t frame[VIDEO_MAX_WIDTH * VIDEO_MAX_HEIGHT];
 static uint32_t render_buffer[VIDEO_VIEWPORT_WIDTH * VIDEO_VIEWPORT_HEIGHT];
 static int16_t audio_frame[AUDIO_FRAME_FRAMES * AUDIO_CHANNELS];
 static bool initialized;
+static unsigned video_width = 640;
+static unsigned video_height = 480;
+static unsigned reported_geometry_width = 640;
+static unsigned reported_geometry_height = 480;
 
 static void *libretro_ao_new(void *cfg);
 static void libretro_ao_free(void *sptr);
@@ -58,6 +62,7 @@ static void libretro_ui_free(void *sptr);
 static void libretro_vo_free(void *sptr);
 static void libretro_video_set_viewport(void *sptr, int width, int height);
 static void libretro_video_draw(void *sptr);
+static void libretro_video_update_geometry(void);
 
 static struct ui_module libretro_ui_module = {
 	.common = {
@@ -102,7 +107,7 @@ static void *libretro_ui_new(void *cfg) {
 	}
 	vo_set_renderer(vo, renderer);
 	vo_render_set_buffer(renderer, render_buffer);
-	renderer->buffer_pitch = VIDEO_VIEWPORT_WIDTH;
+	renderer->buffer_pitch = renderer->viewport.w;
 	vo->free = DELEGATE_AS0(void, libretro_vo_free, vo);
 	vo->set_viewport = DELEGATE_AS2(void, int, int, libretro_video_set_viewport, renderer);
 	vo->draw = DELEGATE_AS0(void, libretro_video_draw, renderer);
@@ -133,27 +138,46 @@ static void libretro_video_set_viewport(void *sptr, int width, int height) {
 	if (height > VIDEO_VIEWPORT_HEIGHT)
 		height = VIDEO_VIEWPORT_HEIGHT;
 	vo_render_set_viewport(renderer, width, height);
+	renderer->buffer_pitch = width;
 }
 
 static void libretro_video_draw(void *sptr) {
 	struct vo_render *renderer = sptr;
-	memset(frame, 0, sizeof(frame));
 	int source_width = renderer->viewport.w;
 	int source_height = renderer->viewport.h;
-	if (source_width < 1 || source_height < 1)
+	if (source_width < 1 || source_height < 1 ||
+	    source_width > VIDEO_MAX_WIDTH || source_height > VIDEO_MAX_HEIGHT / 2)
 		return;
-	for (unsigned y = 0; y < VIDEO_HEIGHT; ++y) {
-		int source_y = renderer->viewport.y + (int)(y * source_height / VIDEO_HEIGHT);
-		if (source_y < 0 || source_y >= VIDEO_VIEWPORT_HEIGHT)
-			continue;
-		for (unsigned x = 0; x < VIDEO_WIDTH; ++x) {
-			int source_x = renderer->viewport.x + (int)(x * source_width / VIDEO_WIDTH);
-			if (source_x >= 0 && source_x < VIDEO_VIEWPORT_WIDTH) {
-				frame[y * VIDEO_WIDTH + x] =
-					render_buffer[source_y * VIDEO_VIEWPORT_WIDTH + source_x];
-			}
+	video_width = source_width;
+	video_height = source_height * 2;
+	for (int y = 0; y < source_height; ++y) {
+		uint32_t *top = frame + (2 * y) * source_width;
+		uint32_t *bottom = top + source_width;
+		if (y < VIDEO_VIEWPORT_HEIGHT && source_width <= VIDEO_VIEWPORT_WIDTH) {
+			const uint32_t *source = render_buffer + y * source_width;
+			memcpy(top, source, source_width * sizeof(*top));
+			memcpy(bottom, source, source_width * sizeof(*bottom));
+		} else {
+			memset(top, 0, source_width * sizeof(*top));
+			memset(bottom, 0, source_width * sizeof(*bottom));
 		}
 	}
+}
+
+static void libretro_video_update_geometry(void) {
+	if (!environ_cb || (video_width == reported_geometry_width &&
+			    video_height == reported_geometry_height))
+		return;
+	struct retro_game_geometry geometry = {
+		.base_width = video_width,
+		.base_height = video_height,
+		.max_width = VIDEO_MAX_WIDTH,
+		.max_height = VIDEO_MAX_HEIGHT,
+		.aspect_ratio = 4.0f / 3.0f,
+	};
+	(void)environ_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &geometry);
+	reported_geometry_width = video_width;
+	reported_geometry_height = video_height;
 }
 
 static void *libretro_ao_new(void *cfg) {
@@ -259,7 +283,7 @@ void retro_get_system_info(struct retro_system_info *info) {
 
 void retro_get_system_av_info(struct retro_system_av_info *info) {
 	*info = (struct retro_system_av_info){
-		.geometry = { 640, 480, 640, 480, 4.0f / 3.0f },
+		.geometry = { 640, 480, VIDEO_MAX_WIDTH, VIDEO_MAX_HEIGHT, 4.0f / 3.0f },
 		.timing = { 50.0, 44100.0 },
 	};
 }
@@ -320,8 +344,9 @@ void retro_run(void) {
 	if (input_poll_cb)
 		input_poll_cb();
 	xroar_run(EVENT_MS(20));
+	libretro_video_update_geometry();
 	if (video_cb)
-		video_cb(frame, 640, 480, 640 * sizeof(frame[0]));
+		video_cb(frame, video_width, video_height, video_width * sizeof(frame[0]));
 	unsigned available = active_audio ? libretro_audio_pop(active_audio, audio_frame,
 								 AUDIO_FRAME_FRAMES) : 0;
 	for (unsigned i = available * AUDIO_CHANNELS; i < AUDIO_FRAME_FRAMES * AUDIO_CHANNELS; ++i)

@@ -2,9 +2,10 @@
 
 `libretro.c` provides the basic libretro lifecycle and loads a content file
 through XRoar's existing command line parser. It runs XRoar at 50 frames per
-second, renders XRoar's software video to 640×480 XRGB8888, and streams its
-mixed stereo audio at 44.1 kHz. Input mapping and save states are not wired up
-yet.
+second, outputs each video viewport at its native width with doubled scanlines
+(up to 736×552 XRGB8888), and streams mixed stereo audio at 44.1 kHz. The
+frontend is notified when the video geometry changes. Input mapping and
+save states are not wired up yet.
 
 Build from the repository root with CMake:
 
