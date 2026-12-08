@@ -35,6 +35,11 @@ XRoar's native snapshot format in a fixed-size libretro state buffer. Mounted
 disk images are referenced by filename, so they must remain available at the
 same paths when restoring a state.
 
+The adapter is split by responsibility: `libretro.c` owns the libretro
+lifecycle and content loading; `options.c`, `input.c`, `video.c`, `audio.c`,
+and `state.c` own core options, input, video, audio, and save states
+respectively.
+
 Build from the repository root with CMake:
 
 ```sh

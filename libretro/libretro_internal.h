@@ -1,0 +1,53 @@
+#ifndef LIBRETRO_INTERNAL_H
+#define LIBRETRO_INTERNAL_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include <libretro.h>
+
+#include "src/ao.h"
+#include "src/joystick.h"
+#include "src/module.h"
+#include "src/ui.h"
+
+#define LIBRETRO_VIDEO_MAX_WIDTH 736
+#define LIBRETRO_VIDEO_MAX_HEIGHT 552
+
+void libretro_options_set_environment(retro_environment_t cb);
+const char *libretro_options_get(const char *key);
+const char *libretro_options_selected_machine(void);
+const char *libretro_options_system_directory(void);
+bool libretro_options_updated(void);
+void libretro_options_read_paddle(bool *enabled, int32_t *speed);
+
+void libretro_input_set_environment(retro_environment_t cb);
+void libretro_input_set_poll(retro_input_poll_t cb);
+void libretro_input_set_state(retro_input_state_t cb);
+void libretro_input_set_active(bool active);
+void libretro_input_set_controller_port_device(unsigned port, unsigned device);
+void libretro_input_init(void);
+void libretro_input_read_options(void);
+void libretro_input_release_all(void);
+void libretro_input_run(void);
+void libretro_input_draw_overlay(uint32_t *frame, unsigned width, unsigned height);
+struct joystick_module * const *libretro_input_joystick_modules(void);
+
+void libretro_video_set_environment(retro_environment_t cb);
+void libretro_video_set_refresh(retro_video_refresh_t cb);
+void libretro_video_init(void);
+void libretro_video_reset(void);
+void libretro_video_content_loaded(void);
+void libretro_video_apply_options(void);
+void libretro_video_present(void);
+void libretro_video_get_av_info(struct retro_system_av_info *info);
+struct ui_module * const *libretro_video_ui_modules(void);
+
+void libretro_audio_set_sample(retro_audio_sample_t cb);
+void libretro_audio_set_batch(retro_audio_sample_batch_t cb);
+void libretro_audio_attach(struct ao_interface *interface);
+void libretro_audio_run(void);
+void libretro_audio_clear(void);
+struct module * const *libretro_audio_modules(void);
+
+#endif

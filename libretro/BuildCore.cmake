@@ -1,5 +1,5 @@
 foreach(required_var IN ITEMS MAKE_EXECUTABLE XROAR_SOURCE_DIR XROAR_BUILD_DIR
-		LIBRETRO_SOURCE LIBRETRO_INCLUDE_DIR OUTPUT_FILE C_COMPILER)
+		LIBRETRO_SOURCES LIBRETRO_INCLUDE_DIR OUTPUT_FILE C_COMPILER)
 	if(NOT DEFINED ${required_var})
 		message(FATAL_ERROR "${required_var} was not provided to BuildCore.cmake")
 	endif()
@@ -53,22 +53,27 @@ foreach(object_name IN LISTS XROAR_OBJECT_NAMES)
 	endif()
 endforeach()
 
-set(ADAPTER_OBJECT "${XROAR_BUILD_DIR}/libretro-adapter.o")
-execute_process(
-	COMMAND "${C_COMPILER}" -fPIC -std=gnu11 -DHAVE_CONFIG_H
-		-I "${LIBRETRO_INCLUDE_DIR}"
-		-I "${XROAR_SOURCE_DIR}" -I "${XROAR_SOURCE_DIR}/src"
-		-I "${XROAR_SOURCE_DIR}/portalib"
-		-I "${XROAR_BUILD_DIR}"
-		-c "${LIBRETRO_SOURCE}" -o "${ADAPTER_OBJECT}"
-	RESULT_VARIABLE ADAPTER_RESULT)
-if(NOT ADAPTER_RESULT EQUAL 0)
-	message(FATAL_ERROR "Compiling the libretro adapter failed")
-endif()
+set(ADAPTER_OBJECTS)
+foreach(source IN LISTS LIBRETRO_SOURCES)
+	get_filename_component(source_name "${source}" NAME_WE)
+	set(adapter_object "${XROAR_BUILD_DIR}/libretro-${source_name}.o")
+	execute_process(
+		COMMAND "${C_COMPILER}" -fPIC -std=gnu11 -DHAVE_CONFIG_H
+			-I "${LIBRETRO_INCLUDE_DIR}"
+			-I "${XROAR_SOURCE_DIR}" -I "${XROAR_SOURCE_DIR}/src"
+			-I "${XROAR_SOURCE_DIR}/portalib"
+			-I "${XROAR_BUILD_DIR}"
+			-c "${source}" -o "${adapter_object}"
+		RESULT_VARIABLE ADAPTER_RESULT)
+	if(NOT ADAPTER_RESULT EQUAL 0)
+		message(FATAL_ERROR "Compiling ${source} failed")
+	endif()
+	list(APPEND ADAPTER_OBJECTS "${adapter_object}")
+endforeach()
 
 execute_process(
 	COMMAND "${C_COMPILER}" -shared -o "${OUTPUT_FILE}"
-		"${ADAPTER_OBJECT}" ${XROAR_OBJECTS}
+		${ADAPTER_OBJECTS} ${XROAR_OBJECTS}
 		"${XROAR_BUILD_DIR}/portalib/libporta.a" -lm
 	RESULT_VARIABLE LINK_RESULT)
 if(NOT LINK_RESULT EQUAL 0)
