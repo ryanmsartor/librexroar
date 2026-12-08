@@ -6,8 +6,13 @@ second, outputs each video viewport at its native width with doubled scanlines
 (up to 736×552 XRGB8888), and streams mixed stereo audio at 44.1 kHz. The
 frontend is notified when the video geometry changes. Each libretro joypad
 controls the matching XRoar joystick port: the D-pad and left analog stick
-control direction, and A/B control the two fire buttons. Save states are not
-wired up yet.
+control direction, and A/B control the two fire buttons. Keyboard events from
+the frontend, including its on-screen keyboard, are passed through to XRoar's
+emulated keyboard. Joypad X/Y/L/R/Select/Start map to Space/Enter/Backspace/
+Shift/Clear/Break for keyboard commands. Save states are supported through
+XRoar's native snapshot format in a fixed-size libretro state buffer. Mounted
+disk images are referenced by filename, so they must remain available at the
+same paths when restoring a state.
 
 Build from the repository root with CMake:
 

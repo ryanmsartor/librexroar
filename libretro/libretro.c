@@ -1,13 +1,16 @@
 /* Minimal libretro frontend for XRoar.
  *
  * This file is intended to be linked with XRoar's core sources, excluding
- * main_unix.c.  It currently leaves input mapping for later.
+ * main_unix.c.  Libretro callbacks are adapted to XRoar's machine interfaces
+ * here.
  */
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include <libretro.h>
 
@@ -16,6 +19,7 @@
 #include "xroar/src/messenger.h"
 #include "xroar/src/module.h"
 #include "xroar/src/joystick.h"
+#include "xroar/src/keyboard.h"
 #include "xroar/src/sound.h"
 #include "xroar/src/ui.h"
 #include "xroar/src/vo.h"
@@ -29,6 +33,29 @@ static retro_input_poll_t input_poll_cb;
 static retro_input_state_t input_state_cb;
 static retro_environment_t environ_cb;
 
+struct libretro_key_state {
+	unsigned value;
+	uint8_t type;
+};
+static struct libretro_key_state keyboard_key_state[512];
+static bool joypad_key_pressed[6];
+static const unsigned joypad_key_button[6] = {
+	RETRO_DEVICE_ID_JOYPAD_X,
+	RETRO_DEVICE_ID_JOYPAD_Y,
+	RETRO_DEVICE_ID_JOYPAD_L,
+	RETRO_DEVICE_ID_JOYPAD_R,
+	RETRO_DEVICE_ID_JOYPAD_SELECT,
+	RETRO_DEVICE_ID_JOYPAD_START,
+};
+static const unsigned joypad_key_scancode[6] = {
+	DSCAN_SPACE,
+	DSCAN_ENTER,
+	DSCAN_BACKSPACE,
+	DSCAN_SHIFT,
+	DSCAN_CLEAR,
+	DSCAN_BREAK,
+};
+
 #define AUDIO_RATE 44100
 #define AUDIO_CHANNELS 2
 #define AUDIO_BLOCK_FRAMES 1024
@@ -38,6 +65,21 @@ static retro_environment_t environ_cb;
 #define VIDEO_MAX_HEIGHT 552
 #define VIDEO_VIEWPORT_WIDTH 800
 #define VIDEO_VIEWPORT_HEIGHT 300
+#define STATE_SNAPSHOT_MAX (8u * 1024u * 1024u)
+#define STATE_HEADER_SIZE 20u
+#define STATE_BUFFER_SIZE (STATE_HEADER_SIZE + STATE_SNAPSHOT_MAX)
+
+static const uint8_t state_magic[8] = { 'X', 'R', 'L', 'R', 'S', 'T', '0', '1' };
+
+static uint32_t libretro_state_crc32(const uint8_t *data, size_t size) {
+	uint32_t crc = UINT32_MAX;
+	for (size_t i = 0; i < size; ++i) {
+		crc ^= data[i];
+		for (unsigned bit = 0; bit < 8; ++bit)
+			crc = (crc >> 1) ^ (0xedb88320u & (uint32_t)-(int32_t)(crc & 1));
+	}
+	return ~crc;
+}
 
 struct libretro_ao {
 	struct ao_interface public;
@@ -97,6 +139,100 @@ static struct joystick_module * const libretro_joystick_module_list[] = {
 	&libretro_joystick_module,
 	NULL,
 };
+
+enum {
+	LIBRETRO_KEY_NONE,
+	LIBRETRO_KEY_UNICODE,
+	LIBRETRO_KEY_SCANCODE,
+};
+
+static int libretro_key_scancode(unsigned keycode) {
+	switch (keycode) {
+	case RETROK_BACKSPACE: return DSCAN_BACKSPACE;
+	case RETROK_RETURN: case RETROK_KP_ENTER: return DSCAN_ENTER;
+	case RETROK_SPACE: return DSCAN_SPACE;
+	case RETROK_ESCAPE: return DSCAN_BREAK;
+	case RETROK_UP: return DSCAN_UP;
+	case RETROK_DOWN: return DSCAN_DOWN;
+	case RETROK_LEFT: return DSCAN_LEFT;
+	case RETROK_RIGHT: return DSCAN_RIGHT;
+	case RETROK_LSHIFT: case RETROK_RSHIFT: return DSCAN_SHIFT;
+	case RETROK_LCTRL: case RETROK_RCTRL: return DSCAN_CTRL;
+	case RETROK_LALT: case RETROK_RALT: return DSCAN_ALT;
+	case RETROK_F1: return DSCAN_F1;
+	case RETROK_F2: return DSCAN_F2;
+	default: return -1;
+	}
+}
+
+static void libretro_keyboard_event(bool down, unsigned keycode,
+				    uint32_t character, uint16_t key_modifiers) {
+	(void)key_modifiers;
+	struct keyboard_interface *keyboard = xroar.keyboard_interface;
+	if (!initialized || !keyboard)
+		return;
+	bool trackable = keycode != RETROK_UNKNOWN &&
+		keycode < sizeof(keyboard_key_state) / sizeof(keyboard_key_state[0]);
+	struct libretro_key_state *state = trackable ? &keyboard_key_state[keycode] : NULL;
+	if (down) {
+		if (state && state->type != LIBRETRO_KEY_NONE)
+			return;
+		int scancode = libretro_key_scancode(keycode);
+		if (scancode >= 0) {
+			keyboard_press(keyboard, scancode);
+			if (state)
+				*state = (struct libretro_key_state){ (unsigned)scancode, LIBRETRO_KEY_SCANCODE };
+		} else if (character > 0 && character < DKBD_U_TABLE_SIZE) {
+			keyboard_unicode_press(keyboard, character);
+			if (state)
+				*state = (struct libretro_key_state){ character, LIBRETRO_KEY_UNICODE };
+		}
+	} else if (state && state->type != LIBRETRO_KEY_NONE) {
+		if (state->type == LIBRETRO_KEY_SCANCODE)
+			keyboard_release(keyboard, (int)state->value);
+		else
+			keyboard_unicode_release(keyboard, state->value);
+		*state = (struct libretro_key_state){0};
+	} else if (!state && character > 0 && character < DKBD_U_TABLE_SIZE) {
+		keyboard_unicode_release(keyboard, character);
+	}
+}
+
+static void libretro_keyboard_release_all(void) {
+	struct keyboard_interface *keyboard = xroar.keyboard_interface;
+	if (!keyboard)
+		return;
+	for (unsigned i = 0; i < sizeof(keyboard_key_state) / sizeof(keyboard_key_state[0]); ++i) {
+		struct libretro_key_state *state = &keyboard_key_state[i];
+		if (state->type == LIBRETRO_KEY_SCANCODE)
+			keyboard_release(keyboard, (int)state->value);
+		else if (state->type == LIBRETRO_KEY_UNICODE)
+			keyboard_unicode_release(keyboard, state->value);
+		*state = (struct libretro_key_state){0};
+	}
+	for (unsigned i = 0; i < sizeof(joypad_key_pressed) / sizeof(joypad_key_pressed[0]); ++i) {
+		if (joypad_key_pressed[i])
+			keyboard_release(keyboard, joypad_key_scancode[i]);
+		joypad_key_pressed[i] = false;
+	}
+}
+
+static void libretro_update_joypad_keys(void) {
+	struct keyboard_interface *keyboard = xroar.keyboard_interface;
+	if (!keyboard)
+		return;
+	for (unsigned i = 0; i < sizeof(joypad_key_pressed) / sizeof(joypad_key_pressed[0]); ++i) {
+		bool pressed = input_state_cb && controller_device[0] != RETRO_DEVICE_NONE &&
+			input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, joypad_key_button[i]) != 0;
+		if (pressed != joypad_key_pressed[i]) {
+			if (pressed)
+				keyboard_press(keyboard, joypad_key_scancode[i]);
+			else
+				keyboard_release(keyboard, joypad_key_scancode[i]);
+			joypad_key_pressed[i] = pressed;
+		}
+	}
+}
 
 static struct ui_module libretro_ui_module = {
 	.common = {
@@ -352,11 +488,16 @@ void retro_init(void) {
 	if (environ_cb) {
 		struct retro_pixel_format format = RETRO_PIXEL_FORMAT_XRGB8888;
 		(void)environ_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format);
+		struct retro_keyboard_callback keyboard_callback = {
+			.callback = libretro_keyboard_event,
+		};
+		(void)environ_cb(RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, &keyboard_callback);
 	}
 }
 
 void retro_deinit(void) {
 	if (initialized) {
+		libretro_keyboard_release_all();
 		xroar_shutdown();
 		initialized = false;
 		active_audio = NULL;
@@ -463,6 +604,7 @@ void retro_run(void) {
 		return;
 	if (input_poll_cb)
 		input_poll_cb();
+	libretro_update_joypad_keys();
 	xroar_run(EVENT_MS(20));
 	libretro_video_update_geometry();
 	if (video_cb)
@@ -478,9 +620,93 @@ void retro_run(void) {
 			audio_cb(audio_frame[i * AUDIO_CHANNELS], audio_frame[i * AUDIO_CHANNELS + 1]);
 }
 
-size_t retro_serialize_size(void) { return 0; }
-bool retro_serialize(void *data, size_t size) { (void)data; (void)size; return false; }
-bool retro_unserialize(const void *data, size_t size) { (void)data; (void)size; return false; }
+static char *libretro_state_tempfile(void) {
+	char *path = strdup("/tmp/xroar-libretro-state-XXXXXX");
+	if (!path)
+		return NULL;
+	int fd = mkstemp(path);
+	if (fd < 0) {
+		free(path);
+		return NULL;
+	}
+	close(fd);
+	return path;
+}
+
+size_t retro_serialize_size(void) { return STATE_BUFFER_SIZE; }
+
+bool retro_serialize(void *data, size_t size) {
+	if (!initialized || !data || size < STATE_BUFFER_SIZE)
+		return false;
+	char *path = libretro_state_tempfile();
+	if (!path)
+		return false;
+	int result = write_snapshot(path);
+	FILE *snapshot = result == 0 ? fopen(path, "rb") : NULL;
+	bool success = false;
+	if (snapshot && fseek(snapshot, 0, SEEK_END) == 0) {
+		long snapshot_size = ftell(snapshot);
+		if (snapshot_size >= 0 && (unsigned long)snapshot_size <= STATE_SNAPSHOT_MAX &&
+		    fseek(snapshot, 0, SEEK_SET) == 0) {
+			uint8_t *state = data;
+			memset(state, 0, STATE_BUFFER_SIZE);
+			memcpy(state, state_magic, sizeof(state_magic));
+			uint64_t length = (uint64_t)snapshot_size;
+			for (unsigned i = 0; i < 8; ++i)
+				state[8 + i] = (uint8_t)(length >> (i * 8));
+			success = fread(state + STATE_HEADER_SIZE, 1, (size_t)snapshot_size, snapshot) ==
+				  (size_t)snapshot_size;
+			if (success) {
+				uint32_t checksum = libretro_state_crc32(state + STATE_HEADER_SIZE,
+								 (size_t)snapshot_size);
+				for (unsigned i = 0; i < 4; ++i)
+					state[16 + i] = (uint8_t)(checksum >> (i * 8));
+			}
+		}
+	}
+	if (snapshot)
+		fclose(snapshot);
+	unlink(path);
+	free(path);
+	return success;
+}
+
+bool retro_unserialize(const void *data, size_t size) {
+	if (!initialized || !data || size < STATE_BUFFER_SIZE)
+		return false;
+	const uint8_t *state = data;
+	if (memcmp(state, state_magic, sizeof(state_magic)) != 0)
+		return false;
+	uint64_t length = 0;
+	for (unsigned i = 0; i < 8; ++i)
+		length |= (uint64_t)state[8 + i] << (i * 8);
+	if (length == 0 || length > STATE_SNAPSHOT_MAX)
+		return false;
+	uint32_t stored_checksum = 0;
+	for (unsigned i = 0; i < 4; ++i)
+		stored_checksum |= (uint32_t)state[16 + i] << (i * 8);
+	if (libretro_state_crc32(state + STATE_HEADER_SIZE, (size_t)length) != stored_checksum)
+		return false;
+	char *path = libretro_state_tempfile();
+	if (!path)
+		return false;
+	FILE *snapshot = fopen(path, "wb");
+	bool success = snapshot != NULL;
+	if (snapshot) {
+		success = fwrite(state + STATE_HEADER_SIZE, 1, (size_t)length, snapshot) == length;
+		if (fclose(snapshot) != 0)
+			success = false;
+	}
+	if (success)
+		success = read_snapshot(path) == 0;
+	unlink(path);
+	free(path);
+	if (success && active_audio) {
+		active_audio->queue_head = 0;
+		active_audio->queue_frames = 0;
+	}
+	return success;
+}
 void retro_cheat_reset(void) { }
 void retro_cheat_set(unsigned index, bool enabled, const char *code) {
 	(void)index;
