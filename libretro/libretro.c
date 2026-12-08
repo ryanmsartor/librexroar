@@ -15,7 +15,9 @@
 #include <libretro.h>
 
 #include "src/ao.h"
+#include "src/crc32.h"
 #include "src/events.h"
+#include "src/fs.h"
 #include "src/messenger.h"
 #include "src/module.h"
 #include "src/joystick.h"
@@ -800,7 +802,25 @@ static const char *libretro_selected_machine(void) {
 }
 
 static bool libretro_detect_machine(const char *path, char *machine, size_t machine_size) {
-	struct rom_meta *meta = rom_meta_from_file(path, NULL, NULL);
+	FILE *file = fopen(path, "rb");
+	if (!file)
+		return false;
+
+	off_t file_size = fs_file_size(file);
+	uint32_t crc32 = CRC32_RESET;
+	if (file_size > 0) {
+		crc32 = fs_file_crc32(file);
+		while ((file_size & 0xfff) != 0) {
+			const uint8_t padding = 0xff;
+			crc32 = crc32_block(crc32, &padding, 1);
+			file_size++;
+		}
+	}
+	fclose(file);
+
+	if (file_size < 0 || (uint64_t)file_size > UINT32_MAX)
+		return false;
+	struct rom_meta *meta = rom_meta_by_crc32(crc32, (uint32_t)file_size);
 	if (!meta || !meta->machine)
 		return false;
 
