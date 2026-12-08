@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Owns frontend core-option definitions, registration, and lookup. */
 #include <stdio.h>
 #include <string.h>
 

@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: MIT */
+/* Provides the upstream libretro API declarations used by this core. */
 /*!
  * libretro.h is a simple API that allows for the creation of games and emulators.
  *

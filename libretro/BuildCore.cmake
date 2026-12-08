@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Builds XRoar's configured objects and links the libretro adapter modules.
 foreach(required_var IN ITEMS MAKE_EXECUTABLE XROAR_SOURCE_DIR XROAR_BUILD_DIR
 		LIBRETRO_SOURCES LIBRETRO_INCLUDE_DIR OUTPUT_FILE C_COMPILER)
 	if(NOT DEFINED ${required_var})

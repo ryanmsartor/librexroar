@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Owns save-state serialization, integrity checks, and snapshot files. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

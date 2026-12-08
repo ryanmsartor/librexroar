@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Configures XRoar and assembles the libretro core build.
 cmake_minimum_required(VERSION 3.20)
 project(xroar_libretro_core LANGUAGES C)
 

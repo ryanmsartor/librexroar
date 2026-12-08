@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Exports the libretro API and coordinates XRoar lifecycle and content loading. */
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>

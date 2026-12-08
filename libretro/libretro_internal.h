@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Declares private interfaces shared by the adapter modules. */
 #ifndef LIBRETRO_INTERNAL_H
 #define LIBRETRO_INTERNAL_H
 

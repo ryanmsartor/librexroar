@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Owns keyboard, joypad, paddle controls, and the on-screen keyboard. */
 #include <stdlib.h>
 #include <string.h>
 

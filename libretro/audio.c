@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Owns the libretro audio module and output sample queue. */
 #include <stdlib.h>
 
 #include "libretro_internal.h"

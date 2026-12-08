@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Owns libretro video rendering, geometry, and picture controls. */
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
