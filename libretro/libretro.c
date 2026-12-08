@@ -38,21 +38,19 @@ struct libretro_key_state {
 	uint8_t type;
 };
 static struct libretro_key_state keyboard_key_state[512];
-static bool joypad_key_pressed[6];
-static const unsigned joypad_key_button[6] = {
+static bool joypad_key_pressed[5];
+static const unsigned joypad_key_button[5] = {
 	RETRO_DEVICE_ID_JOYPAD_X,
 	RETRO_DEVICE_ID_JOYPAD_Y,
 	RETRO_DEVICE_ID_JOYPAD_L,
 	RETRO_DEVICE_ID_JOYPAD_R,
-	RETRO_DEVICE_ID_JOYPAD_SELECT,
 	RETRO_DEVICE_ID_JOYPAD_START,
 };
-static const unsigned joypad_key_scancode[6] = {
+static const unsigned joypad_key_scancode[5] = {
 	DSCAN_SPACE,
 	DSCAN_ENTER,
 	DSCAN_BACKSPACE,
 	DSCAN_SHIFT,
-	DSCAN_CLEAR,
 	DSCAN_BREAK,
 };
 
@@ -97,6 +95,43 @@ static unsigned video_width = 640;
 static unsigned video_height = 480;
 static unsigned reported_geometry_width = 640;
 static unsigned reported_geometry_height = 480;
+static bool onscreen_keyboard_visible;
+static bool onscreen_keyboard_select_was_pressed;
+static bool onscreen_keyboard_a_was_pressed;
+static bool onscreen_keyboard_key_held;
+static bool onscreen_keyboard_suppress_joystick;
+static unsigned onscreen_keyboard_row = 0;
+static unsigned onscreen_keyboard_column = 0;
+static unsigned onscreen_keyboard_nav_repeat;
+static unsigned onscreen_keyboard_nav_previous;
+static unsigned onscreen_keyboard_held_key;
+static bool onscreen_keyboard_held_unicode;
+
+struct libretro_osk_key {
+	const char *label;
+	unsigned value;
+	bool unicode;
+};
+
+#define OSK_CHAR(c) { NULL, (unsigned char)(c), true }
+#define OSK_SCAN(s, text) { text, s, false }
+static const struct libretro_osk_key onscreen_keyboard_keys[5][10] = {
+	{ OSK_CHAR('1'), OSK_CHAR('2'), OSK_CHAR('3'), OSK_CHAR('4'), OSK_CHAR('5'),
+	  OSK_CHAR('6'), OSK_CHAR('7'), OSK_CHAR('8'), OSK_CHAR('9'), OSK_CHAR('0') },
+	{ OSK_CHAR('Q'), OSK_CHAR('W'), OSK_CHAR('E'), OSK_CHAR('R'), OSK_CHAR('T'),
+	  OSK_CHAR('Y'), OSK_CHAR('U'), OSK_CHAR('I'), OSK_CHAR('O'), OSK_CHAR('P') },
+	{ OSK_CHAR('A'), OSK_CHAR('S'), OSK_CHAR('D'), OSK_CHAR('F'), OSK_CHAR('G'),
+	  OSK_CHAR('H'), OSK_CHAR('J'), OSK_CHAR('K'), OSK_CHAR('L'), OSK_CHAR(';') },
+	{ OSK_CHAR('Z'), OSK_CHAR('X'), OSK_CHAR('C'), OSK_CHAR('V'), OSK_CHAR('B'),
+	  OSK_CHAR('N'), OSK_CHAR('M'), OSK_CHAR(','), OSK_CHAR('.'), OSK_CHAR('/') },
+	{ OSK_SCAN(DSCAN_SPACE, "SPC"), OSK_SCAN(DSCAN_ENTER, "ENT"),
+	  OSK_SCAN(DSCAN_BACKSPACE, "BKS"), OSK_SCAN(DSCAN_CLEAR, "CLR"),
+	  OSK_SCAN(DSCAN_SHIFT, "SHF"), OSK_SCAN(DSCAN_BREAK, "BRK"),
+	  OSK_SCAN(DSCAN_LEFT, "LT"), OSK_SCAN(DSCAN_RIGHT, "RT"),
+	  OSK_SCAN(DSCAN_UP, "UP"), OSK_SCAN(DSCAN_DOWN, "DN") },
+};
+#undef OSK_SCAN
+#undef OSK_CHAR
 static unsigned controller_device[JOYSTICK_NUM_PORTS] = {
 	RETRO_DEVICE_JOYPAD, RETRO_DEVICE_JOYPAD
 };
@@ -139,6 +174,32 @@ static struct joystick_module * const libretro_joystick_module_list[] = {
 	&libretro_joystick_module,
 	NULL,
 };
+
+#define INPUT_DESC(p, d, i, n, label) { p, d, i, n, label }
+static const struct retro_input_descriptor input_descriptors[] = {
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP, "Joystick 1 Up / OSK Up"),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN, "Joystick 1 Down / OSK Down"),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT, "Joystick 1 Left / OSK Left"),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT, "Joystick 1 Right / OSK Right"),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A, "Joystick 1 Fire / OSK Type"),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B, "Joystick 1 Fire 2 / OSK Close"),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_X, "Keyboard Space"),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_Y, "Keyboard Enter"),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L, "Keyboard Backspace"),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R, "Keyboard Shift"),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_SELECT, "Toggle on-screen keyboard"),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_START, "Keyboard Break"),
+	INPUT_DESC(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X, "Joystick 1 X"),
+	INPUT_DESC(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_Y, "Joystick 1 Y"),
+	INPUT_DESC(1, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP, "Joystick 2 Up"),
+	INPUT_DESC(1, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN, "Joystick 2 Down"),
+	INPUT_DESC(1, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT, "Joystick 2 Left"),
+	INPUT_DESC(1, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT, "Joystick 2 Right"),
+	INPUT_DESC(1, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A, "Joystick 2 Fire"),
+	INPUT_DESC(1, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B, "Joystick 2 Fire 2"),
+	{0},
+};
+#undef INPUT_DESC
 
 enum {
 	LIBRETRO_KEY_NONE,
@@ -215,12 +276,86 @@ static void libretro_keyboard_release_all(void) {
 			keyboard_release(keyboard, joypad_key_scancode[i]);
 		joypad_key_pressed[i] = false;
 	}
+	if (onscreen_keyboard_key_held) {
+		if (onscreen_keyboard_held_unicode)
+			keyboard_unicode_release(keyboard, onscreen_keyboard_held_key);
+		else
+			keyboard_release(keyboard, (int)onscreen_keyboard_held_key);
+		onscreen_keyboard_key_held = false;
+	}
 }
 
 static void libretro_update_joypad_keys(void) {
 	struct keyboard_interface *keyboard = xroar.keyboard_interface;
 	if (!keyboard)
 		return;
+	onscreen_keyboard_suppress_joystick = false;
+	if (onscreen_keyboard_key_held) {
+		if (onscreen_keyboard_held_unicode)
+			keyboard_unicode_release(keyboard, onscreen_keyboard_held_key);
+		else
+			keyboard_release(keyboard, (int)onscreen_keyboard_held_key);
+		onscreen_keyboard_key_held = false;
+	}
+	bool select_pressed = input_state_cb && controller_device[0] != RETRO_DEVICE_NONE &&
+		input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_SELECT) != 0;
+	if (select_pressed && !onscreen_keyboard_select_was_pressed)
+		onscreen_keyboard_visible = !onscreen_keyboard_visible;
+	onscreen_keyboard_select_was_pressed = select_pressed;
+	if (onscreen_keyboard_visible) {
+		for (unsigned i = 0; i < sizeof(joypad_key_pressed) / sizeof(joypad_key_pressed[0]); ++i) {
+			if (joypad_key_pressed[i])
+				keyboard_release(keyboard, joypad_key_scancode[i]);
+			joypad_key_pressed[i] = false;
+		}
+		if (input_state_cb && input_state_cb(0, RETRO_DEVICE_JOYPAD, 0,
+						     RETRO_DEVICE_ID_JOYPAD_B)) {
+			onscreen_keyboard_visible = false;
+			onscreen_keyboard_suppress_joystick = true;
+			onscreen_keyboard_nav_previous = 0;
+			onscreen_keyboard_a_was_pressed = true;
+			return;
+		}
+		unsigned nav = 0;
+		if (input_state_cb && input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT)) nav |= 1u << RETRO_DEVICE_ID_JOYPAD_LEFT;
+		if (input_state_cb && input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT)) nav |= 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+		if (input_state_cb && input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP)) nav |= 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+		if (input_state_cb && input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN)) nav |= 1u << RETRO_DEVICE_ID_JOYPAD_DOWN;
+		if (nav && nav != onscreen_keyboard_nav_previous) {
+			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_LEFT)) onscreen_keyboard_column = (onscreen_keyboard_column + 9) % 10;
+			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT)) onscreen_keyboard_column = (onscreen_keyboard_column + 1) % 10;
+			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_UP)) onscreen_keyboard_row = (onscreen_keyboard_row + 4) % 5;
+			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_DOWN)) onscreen_keyboard_row = (onscreen_keyboard_row + 1) % 5;
+			onscreen_keyboard_nav_repeat = 0;
+		} else if (nav && ++onscreen_keyboard_nav_repeat >= 8) {
+			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_LEFT)) onscreen_keyboard_column = (onscreen_keyboard_column + 9) % 10;
+			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT)) onscreen_keyboard_column = (onscreen_keyboard_column + 1) % 10;
+			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_UP)) onscreen_keyboard_row = (onscreen_keyboard_row + 4) % 5;
+			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_DOWN)) onscreen_keyboard_row = (onscreen_keyboard_row + 1) % 5;
+			onscreen_keyboard_nav_repeat = 4;
+		} else if (!nav) {
+			onscreen_keyboard_nav_repeat = 0;
+		}
+		onscreen_keyboard_nav_previous = nav;
+		bool a_pressed = input_state_cb && input_state_cb(0, RETRO_DEVICE_JOYPAD, 0,
+							  RETRO_DEVICE_ID_JOYPAD_A);
+		if (a_pressed && !onscreen_keyboard_a_was_pressed) {
+			const struct libretro_osk_key *key = &onscreen_keyboard_keys[
+				onscreen_keyboard_row][onscreen_keyboard_column];
+			if (key->unicode)
+				keyboard_unicode_press(keyboard, key->value);
+			else
+				keyboard_press(keyboard, (int)key->value);
+			onscreen_keyboard_held_key = key->value;
+			onscreen_keyboard_held_unicode = key->unicode;
+			onscreen_keyboard_key_held = true;
+		}
+		onscreen_keyboard_a_was_pressed = a_pressed;
+		return;
+	}
+	onscreen_keyboard_nav_previous = 0;
+	onscreen_keyboard_a_was_pressed = input_state_cb &&
+		input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A);
 	for (unsigned i = 0; i < sizeof(joypad_key_pressed) / sizeof(joypad_key_pressed[0]); ++i) {
 		bool pressed = input_state_cb && controller_device[0] != RETRO_DEVICE_NONE &&
 			input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, joypad_key_button[i]) != 0;
@@ -335,6 +470,91 @@ static void libretro_video_draw(void *sptr) {
 	}
 }
 
+static uint8_t libretro_osk_glyph(char c, unsigned row) {
+	static const uint8_t font[36][5] = {
+		{7,5,5,5,7}, {2,6,2,2,7}, {7,1,7,4,7}, {7,1,7,1,7}, {5,5,7,1,1},
+		{7,4,7,1,7}, {7,4,7,5,7}, {7,1,1,1,1}, {7,5,7,5,7}, {7,5,7,1,7},
+		{2,5,7,5,5}, {6,5,6,5,6}, {3,4,4,4,3}, {6,5,5,5,6}, {7,4,6,4,7},
+		{7,4,6,4,4}, {3,4,5,5,3}, {5,5,7,5,5}, {7,2,2,2,7}, {1,1,1,5,2},
+		{5,5,6,5,5}, {4,4,4,4,7}, {5,7,7,5,5}, {5,7,7,7,5}, {2,5,5,5,2},
+		{6,5,6,4,4}, {2,5,5,3,1}, {6,5,6,5,5}, {3,4,2,1,6}, {7,2,2,2,2},
+		{5,5,5,5,7}, {5,5,5,5,2}, {5,5,7,7,5}, {5,5,2,5,5}, {5,5,2,2,2},
+		{7,1,2,4,7},
+	};
+	if (c >= '0' && c <= '9')
+		return row < 5 ? font[c - '0'][row] : 0;
+	if (c >= 'A' && c <= 'Z')
+		return row < 5 ? font[10 + c - 'A'][row] : 0;
+	switch (c) {
+	case ';': { static const uint8_t g[5] = {0,2,0,2,4}; return g[row]; }
+	case ',': { static const uint8_t g[5] = {0,0,0,2,4}; return g[row]; }
+	case '.': { static const uint8_t g[5] = {0,0,0,0,2}; return g[row]; }
+	case '/': { static const uint8_t g[5] = {1,1,2,4,4}; return g[row]; }
+	default: return 0;
+	}
+}
+
+static void libretro_osk_fill(unsigned x, unsigned y, unsigned width, unsigned height,
+			      uint32_t colour) {
+	if (x >= video_width || y >= video_height)
+		return;
+	if (width > video_width - x)
+		width = video_width - x;
+	if (height > video_height - y)
+		height = video_height - y;
+	for (unsigned row = 0; row < height; ++row) {
+		uint32_t *pixels = frame + (y + row) * video_width + x;
+		for (unsigned col = 0; col < width; ++col)
+			pixels[col] = colour;
+	}
+}
+
+static void libretro_osk_text(unsigned x, unsigned y, const char *text, uint32_t colour) {
+	for (; *text; ++text, x += 8) {
+		char c = *text;
+		if (c >= 'a' && c <= 'z')
+			c -= 'a' - 'A';
+		for (unsigned row = 0; row < 5; ++row) {
+			uint8_t bits = libretro_osk_glyph(c, row);
+			for (unsigned col = 0; col < 3; ++col) {
+				if (bits & (1 << (2 - col)))
+					libretro_osk_fill(x + col * 2, y + row * 2, 2, 2, colour);
+			}
+		}
+	}
+}
+
+static void libretro_osk_draw(void) {
+	if (!onscreen_keyboard_visible || video_width < 180 || video_height < 150)
+		return;
+	const unsigned margin = 6, gap = 2, tile_height = 29;
+	unsigned tile_width = (video_width - 2 * margin - 9 * gap) / 10;
+	if (tile_width < 10)
+		return;
+	unsigned panel_height = 25 + 5 * tile_height + 4 * gap + margin;
+	unsigned panel_y = video_height > panel_height + margin ? video_height - panel_height - margin : 0;
+	libretro_osk_fill(0, panel_y, video_width, panel_height + margin, 0xff101820);
+	libretro_osk_text(margin + 3, panel_y + 7, "D PAD MOVE A TYPE B CLOSE", 0xffffffff);
+	unsigned grid_y = panel_y + 24;
+	for (unsigned row = 0; row < 5; ++row) {
+		for (unsigned col = 0; col < 10; ++col) {
+			unsigned x = margin + col * (tile_width + gap);
+			unsigned y = grid_y + row * (tile_height + gap);
+			bool selected = row == onscreen_keyboard_row && col == onscreen_keyboard_column;
+			libretro_osk_fill(x, y, tile_width, tile_height,
+					  selected ? 0xffd08030 : 0xff304050);
+			libretro_osk_fill(x, y, tile_width, 1, 0xff90a0b0);
+			libretro_osk_fill(x, y + tile_height - 1, tile_width, 1, 0xff080c10);
+			const struct libretro_osk_key *key = &onscreen_keyboard_keys[row][col];
+			char character_label[2] = { (char)key->value, '\0' };
+			const char *label = key->unicode ? character_label : key->label;
+			unsigned label_width = (unsigned)strlen(label) * 8 - 2;
+			unsigned label_x = x + (tile_width > label_width ? (tile_width - label_width) / 2 : 1);
+			libretro_osk_text(label_x, y + (tile_height - 10) / 2, label, 0xffffffff);
+		}
+	}
+}
+
 static void libretro_video_update_geometry(void) {
 	if (!environ_cb || (video_width == reported_geometry_width &&
 			    video_height == reported_geometry_height))
@@ -379,7 +599,8 @@ static struct joystick_control *libretro_joystick_configure_button(char *spec, u
 }
 
 static int16_t libretro_joystick_axis_state(unsigned port, unsigned axis) {
-	if (!input_state_cb || controller_device[port] == RETRO_DEVICE_NONE)
+	if (!input_state_cb || controller_device[port] == RETRO_DEVICE_NONE ||
+	    (port == 0 && (onscreen_keyboard_visible || onscreen_keyboard_suppress_joystick)))
 		return 0;
 	int16_t value = input_state_cb(port, RETRO_DEVICE_ANALOG,
 					      RETRO_DEVICE_INDEX_ANALOG_LEFT,
@@ -398,7 +619,8 @@ static int16_t libretro_joystick_axis_state(unsigned port, unsigned axis) {
 
 static int libretro_joystick_read(void *sptr) {
 	struct libretro_joystick_control *control = sptr;
-	if (!input_state_cb || controller_device[control->port] == RETRO_DEVICE_NONE)
+	if (!input_state_cb || controller_device[control->port] == RETRO_DEVICE_NONE ||
+	    (control->port == 0 && (onscreen_keyboard_visible || onscreen_keyboard_suppress_joystick)))
 		return control->button ? 0 : 32768;
 	if (control->button) {
 		unsigned id = control->control ? RETRO_DEVICE_ID_JOYPAD_B : RETRO_DEVICE_ID_JOYPAD_A;
@@ -492,6 +714,8 @@ void retro_init(void) {
 			.callback = libretro_keyboard_event,
 		};
 		(void)environ_cb(RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, &keyboard_callback);
+		(void)environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS,
+				 (void *)input_descriptors);
 	}
 }
 
@@ -501,6 +725,10 @@ void retro_deinit(void) {
 		xroar_shutdown();
 		initialized = false;
 		active_audio = NULL;
+		onscreen_keyboard_visible = false;
+		onscreen_keyboard_select_was_pressed = false;
+		onscreen_keyboard_a_was_pressed = false;
+		onscreen_keyboard_nav_previous = 0;
 	}
 }
 
@@ -607,6 +835,7 @@ void retro_run(void) {
 	libretro_update_joypad_keys();
 	xroar_run(EVENT_MS(20));
 	libretro_video_update_geometry();
+	libretro_osk_draw();
 	if (video_cb)
 		video_cb(frame, video_width, video_height, video_width * sizeof(frame[0]));
 	unsigned available = active_audio ? libretro_audio_pop(active_audio, audio_frame,

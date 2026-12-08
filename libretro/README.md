@@ -8,8 +8,10 @@ frontend is notified when the video geometry changes. Each libretro joypad
 controls the matching XRoar joystick port: the D-pad and left analog stick
 control direction, and A/B control the two fire buttons. Keyboard events from
 the frontend, including its on-screen keyboard, are passed through to XRoar's
-emulated keyboard. Joypad X/Y/L/R/Select/Start map to Space/Enter/Backspace/
-Shift/Clear/Break for keyboard commands. Save states are supported through
+emulated keyboard. Press Select to open or close the core's on-screen keyboard;
+use the D-pad to choose a key, A to type it, and B to close the overlay. With
+the overlay closed, X/Y/L/R/Start map to Space/Enter/Backspace/Shift/Break.
+Save states are supported through
 XRoar's native snapshot format in a fixed-size libretro state buffer. Mounted
 disk images are referenced by filename, so they must remain available at the
 same paths when restoring a state.
