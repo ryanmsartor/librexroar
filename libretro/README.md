@@ -8,7 +8,12 @@ frontend is notified when the video geometry changes. Each libretro joypad
 controls the matching XRoar joystick port: the D-pad and left analog stick
 control direction, and A/B control the two fire buttons. Keyboard events from
 the frontend, including its on-screen keyboard, are passed through to XRoar's
-emulated keyboard. Press Select to open or close the core's on-screen keyboard;
+emulated keyboard. The Machine core option defaults to Auto, which uses XRoar's
+ROM metadata to select the required machine for recognized ROM cartridges.
+Unrecognized images fall back to XRoar's first working profile based on
+available system ROMs. Select a specific machine to override automatic
+selection; changing the option takes effect when content is next loaded. Press
+Select to open or close the core's on-screen keyboard;
 use the D-pad to choose a key, A to type it, and B to close the overlay. With
 the overlay closed, X/Y/L/R/Start map to Space/Enter/Backspace/Shift/Break.
 Save states are supported through

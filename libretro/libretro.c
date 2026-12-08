@@ -20,6 +20,7 @@
 #include "src/module.h"
 #include "src/joystick.h"
 #include "src/keyboard.h"
+#include "src/rom.h"
 #include "src/sound.h"
 #include "src/snapshot.h"
 #include "src/ui.h"
@@ -33,6 +34,12 @@ static retro_audio_sample_batch_t audio_batch_cb;
 static retro_input_poll_t input_poll_cb;
 static retro_input_state_t input_state_cb;
 static retro_environment_t environ_cb;
+
+static const struct retro_variable core_options[] = {
+	{ "xroar_machine",
+	  "Machine; Auto|Dragon 32|Dragon 64|CoCo (PAL)|CoCo (NTSC)|CoCo 2B (PAL)|CoCo 2B (NTSC)|CoCo 3 (NTSC)|CoCo 3 (PAL)|MC-10" },
+	{ NULL, NULL },
+};
 
 struct libretro_key_state {
 	unsigned value;
@@ -695,7 +702,11 @@ static unsigned libretro_audio_pop(struct libretro_ao *ao, int16_t *dst, unsigne
 
 static struct libretro_ao *active_audio;
 
-void retro_set_environment(retro_environment_t cb) { environ_cb = cb; }
+void retro_set_environment(retro_environment_t cb) {
+	environ_cb = cb;
+	if (environ_cb)
+		(void)environ_cb(RETRO_ENVIRONMENT_SET_VARIABLES, (void *)core_options);
+}
 void retro_set_video_refresh(retro_video_refresh_t cb) { video_cb = cb; }
 void retro_set_audio_sample(retro_audio_sample_t cb) { audio_cb = cb; }
 void retro_set_audio_sample_batch(retro_audio_sample_batch_t cb) { audio_batch_cb = cb; }
@@ -758,18 +769,70 @@ void retro_reset(void) {
 		xroar_hard_reset();
 }
 
+static const char *libretro_selected_machine(void) {
+	struct retro_variable option = { .key = "xroar_machine" };
+	if (!environ_cb ||
+	    !environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &option) ||
+	    !option.value || strcmp(option.value, "Auto") == 0)
+		return NULL;
+	if (strcmp(option.value, "Dragon 32") == 0)
+		return "dragon32";
+	if (strcmp(option.value, "Dragon 64") == 0)
+		return "dragon64";
+	if (strcmp(option.value, "CoCo (PAL)") == 0)
+		return "coco";
+	if (strcmp(option.value, "CoCo (NTSC)") == 0)
+		return "cocous";
+	if (strcmp(option.value, "CoCo 2B (PAL)") == 0)
+		return "coco2b";
+	if (strcmp(option.value, "CoCo 2B (NTSC)") == 0)
+		return "coco2bus";
+	if (strcmp(option.value, "CoCo 3 (NTSC)") == 0)
+		return "coco3";
+	if (strcmp(option.value, "CoCo 3 (PAL)") == 0)
+		return "coco3p";
+	if (strcmp(option.value, "MC-10") == 0)
+		return "mc10";
+
+	fprintf(stderr, "[xroar-libretro] Unknown machine option '%s'; using Auto.\n",
+		option.value);
+	return NULL;
+}
+
+static bool libretro_detect_machine(const char *path, char *machine, size_t machine_size) {
+	struct rom_meta *meta = rom_meta_from_file(path, NULL, NULL);
+	if (!meta || !meta->machine)
+		return false;
+
+	const char *separator = strchr(meta->machine, ',');
+	size_t name_length = separator ? (size_t)(separator - meta->machine) :
+		strlen(meta->machine);
+	if (name_length == 0 || name_length >= machine_size) {
+		fprintf(stderr, "[xroar-libretro] Invalid machine metadata for '%s'.\n", path);
+		return false;
+	}
+	memcpy(machine, meta->machine, name_length);
+	machine[name_length] = '\0';
+	return true;
+}
+
 bool retro_load_game(const struct retro_game_info *game) {
 	if (initialized)
 		retro_deinit();
 	if (!game || !game->path)
 		return false;
 	ui_module_list = libretro_ui_module_list;
+	const char *machine = libretro_selected_machine();
+	char detected_machine[32];
+	if (!machine && libretro_detect_machine(game->path, detected_machine,
+						sizeof(detected_machine)))
+		machine = detected_machine;
 
 	const char *system_dir = NULL;
 	if (environ_cb)
 		(void)environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &system_dir);
 
-	char *argv[32];
+	char *argv[40];
 	int argc = 0;
 	argv[argc++] = "xroar-libretro";
 	argv[argc++] = "-no-c";
@@ -777,6 +840,10 @@ bool retro_load_game(const struct retro_game_info *game) {
 	argv[argc++] = "libretro";
 	argv[argc++] = "-ao";
 	argv[argc++] = "libretro";
+	if (machine) {
+		argv[argc++] = "-machine";
+		argv[argc++] = (char *)machine;
+	}
 	/* Configure both machine joystick ports to read the matching libretro
 	 * joypad.  XRoar applies pending axis/button specs when the next -joy is
 	 * parsed, so the final -joy closes the second configuration. */
