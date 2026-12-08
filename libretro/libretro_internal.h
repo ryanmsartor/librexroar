@@ -15,6 +15,8 @@
 
 #define LIBRETRO_VIDEO_MAX_WIDTH 736
 #define LIBRETRO_VIDEO_MAX_HEIGHT 552
+#define LIBRETRO_INPUT_TARGET_COUNT 16
+#define LIBRETRO_ANALOG_STICK_COUNT 2
 
 void libretro_options_set_environment(retro_environment_t cb);
 const char *libretro_options_get(const char *key);
@@ -22,6 +24,8 @@ const char *libretro_options_selected_machine(void);
 const char *libretro_options_system_directory(void);
 bool libretro_options_updated(void);
 void libretro_options_read_paddle(bool *enabled, int32_t *speed);
+const char *libretro_options_input_action(unsigned target);
+const char *libretro_options_input_stick(unsigned stick);
 
 void libretro_input_set_environment(retro_environment_t cb);
 void libretro_input_set_poll(retro_input_poll_t cb);
@@ -30,6 +34,7 @@ void libretro_input_set_active(bool active);
 void libretro_input_set_controller_port_device(unsigned port, unsigned device);
 void libretro_input_init(void);
 void libretro_input_read_options(void);
+const struct retro_core_option_value *libretro_input_action_values(void);
 void libretro_input_release_all(void);
 void libretro_input_run(void);
 void libretro_input_draw_overlay(uint32_t *frame, unsigned width, unsigned height);

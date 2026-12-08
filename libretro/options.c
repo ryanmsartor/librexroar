@@ -5,14 +5,17 @@
 
 #include "libretro_internal.h"
 
-#define CORE_OPTION_COUNT 10
+#define CORE_BASE_OPTION_COUNT 10
+#define CORE_OPTION_COUNT (CORE_BASE_OPTION_COUNT + LIBRETRO_INPUT_TARGET_COUNT + \
+			   LIBRETRO_ANALOG_STICK_COUNT)
 #define TUNING_VALUE_COUNT 21
 #define HUE_VALUE_COUNT 72
-#define LEGACY_OPTION_BUFFER_SIZE 1024
+#define LEGACY_OPTION_BUFFER_SIZE 4096
 
 static retro_environment_t environ_cb;
 
 static struct retro_core_option_v2_category core_option_categories[] = {
+	{ "controls", "Controls", "Configure how RetroPad inputs control the emulated machine." },
 	{ "tv_picture", "TV & Picture", "Configure XRoar's video signal and image." },
 	{ NULL, NULL, NULL },
 };
@@ -28,12 +31,14 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 		.key = "xroar_paddle_controls",
 		.desc = "Paddle Controls",
 		.info = "Use incremental D-pad and analog-stick paddle controls.",
+		.category_key = "controls",
 		.default_value = "Off",
 	},
 	{
 		.key = "xroar_paddle_speed",
 		.desc = "Paddle Speed",
 		.info = "Sets the maximum paddle nudge speed.",
+		.category_key = "controls",
 		.default_value = "Normal",
 	},
 	{
@@ -92,6 +97,46 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 		.category_key = "tv_picture",
 		.default_value = "0",
 	},
+#define INPUT_OPTION(button, label, default_action) \
+	{ \
+		.key = "xroar_input_" #button, \
+		.desc = "RetroPad " label, \
+		.desc_categorized = label, \
+		.info = "Selects an emulated keyboard key, joystick action, or on-screen keyboard toggle.", \
+		.category_key = "controls", \
+		.default_value = default_action, \
+	},
+	INPUT_OPTION(a, "A Action", "Joystick 1 Fire")
+	INPUT_OPTION(b, "B Action", "Joystick 1 Fire 2")
+	INPUT_OPTION(x, "X Action", "Keyboard: N")
+	INPUT_OPTION(y, "Y Action", "Keyboard: Y")
+	INPUT_OPTION(up, "D-pad Up Action", "Joystick 1 Up")
+	INPUT_OPTION(down, "D-pad Down Action", "Joystick 1 Down")
+	INPUT_OPTION(left, "D-pad Left Action", "Joystick 1 Left")
+	INPUT_OPTION(right, "D-pad Right Action", "Joystick 1 Right")
+	INPUT_OPTION(l, "L1 Action", "Disabled")
+	INPUT_OPTION(l2, "L2 Action", "Disabled")
+	INPUT_OPTION(l3, "L3 Action", "Disabled")
+	INPUT_OPTION(r, "R1 Action", "Disabled")
+	INPUT_OPTION(r2, "R2 Action", "Disabled")
+	INPUT_OPTION(r3, "R3 Action", "Disabled")
+	{
+		.key = "xroar_left_stick",
+		.desc = "Left Stick",
+		.info = "Routes left-stick analog input to an emulated joystick.",
+		.category_key = "controls",
+		.default_value = "Joystick 1 (analog)",
+	},
+	{
+		.key = "xroar_right_stick",
+		.desc = "Right Stick",
+		.info = "Routes right-stick analog input to an emulated joystick.",
+		.category_key = "controls",
+		.default_value = "Disabled",
+	},
+	INPUT_OPTION(select, "Select Action", "Toggle on-screen keyboard")
+	INPUT_OPTION(start, "Start Action", "Keyboard: Enter")
+#undef INPUT_OPTION
 	{ 0 },
 };
 
@@ -124,6 +169,12 @@ static const struct retro_core_option_value paddle_controls_option_values[] = {
 static const struct retro_core_option_value paddle_speed_option_values[] = {
 	{ "Normal", NULL }, { "Slow", NULL }, { "Fast", NULL }, { NULL, NULL },
 };
+static const struct retro_core_option_value analog_stick_option_values[] = {
+	{ "Joystick 1 (analog)", NULL },
+	{ "Joystick 2 (analog)", NULL },
+	{ "Disabled", NULL },
+	{ NULL, NULL },
+};
 static const struct retro_core_option_value tv_input_option_values[] = {
 	{ "Auto", NULL },
 	{ "S-Video / no cross-colour", NULL },
@@ -152,6 +203,28 @@ static struct retro_core_option_value tuning_option_values[TUNING_VALUE_COUNT + 
 static struct retro_core_option_value hue_option_values[HUE_VALUE_COUNT + 1];
 static char tuning_option_strings[TUNING_VALUE_COUNT][4];
 static char hue_option_strings[HUE_VALUE_COUNT][6];
+static const char * const input_option_keys[] = {
+	"xroar_input_b",
+	"xroar_input_y",
+	"xroar_input_select",
+	"xroar_input_start",
+	"xroar_input_up",
+	"xroar_input_down",
+	"xroar_input_left",
+	"xroar_input_right",
+	"xroar_input_a",
+	"xroar_input_x",
+	"xroar_input_l",
+	"xroar_input_r",
+	"xroar_input_l2",
+	"xroar_input_r2",
+	"xroar_input_l3",
+	"xroar_input_r3",
+};
+static const char * const input_stick_option_keys[] = {
+	"xroar_left_stick",
+	"xroar_right_stick",
+};
 
 static bool append_legacy_option_value(char *buffer, size_t capacity, size_t *used,
 				       const char *value) {
@@ -225,16 +298,29 @@ static void initialize_core_options(void) {
 		tuning_option_values,
 		hue_option_values,
 	};
+	const struct retro_core_option_value *input_action_values =
+		libretro_input_action_values();
 	for (unsigned i = 0; i < CORE_OPTION_COUNT; ++i) {
 		struct retro_core_option_v2_definition *v2 = &core_options_v2_definitions[i];
-		copy_option_values(v2->values, option_values[i]);
+		const struct retro_core_option_value *values;
+		if (i < CORE_BASE_OPTION_COUNT)
+			values = option_values[i];
+		else if (i < CORE_BASE_OPTION_COUNT + LIBRETRO_INPUT_TARGET_COUNT - 2)
+			values = input_action_values;
+		else if (i < CORE_BASE_OPTION_COUNT + LIBRETRO_INPUT_TARGET_COUNT - 2 +
+				 LIBRETRO_ANALOG_STICK_COUNT)
+			values = analog_stick_option_values;
+		else if (i < CORE_BASE_OPTION_COUNT + LIBRETRO_INPUT_TARGET_COUNT +
+				 LIBRETRO_ANALOG_STICK_COUNT)
+			values = input_action_values;
+		copy_option_values(v2->values, values);
 		core_options_v1[i] = (struct retro_core_option_definition){
 			.key = v2->key,
 			.desc = v2->desc,
 			.info = v2->info,
 			.default_value = v2->default_value,
 		};
-		copy_option_values(core_options_v1[i].values, option_values[i]);
+		copy_option_values(core_options_v1[i].values, values);
 		if (!build_legacy_option(i))
 			core_options_legacy_valid = false;
 	}
@@ -281,6 +367,18 @@ bool libretro_options_updated(void) {
 	bool updated = false;
 	return environ_cb &&
 		environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &updated) && updated;
+}
+
+const char *libretro_options_input_action(unsigned target) {
+	if (target >= sizeof(input_option_keys) / sizeof(input_option_keys[0]))
+		return NULL;
+	return libretro_options_get(input_option_keys[target]);
+}
+
+const char *libretro_options_input_stick(unsigned stick) {
+	if (stick >= LIBRETRO_ANALOG_STICK_COUNT)
+		return NULL;
+	return libretro_options_get(input_stick_option_keys[stick]);
 }
 
 const char *libretro_options_selected_machine(void) {

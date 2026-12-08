@@ -3,12 +3,20 @@ A libretro port of the xroar project
 
 ## Controls
 
-- **D-pad / left analog stick:** Move the emulated joystick.
-- **A / B:** Joystick fire buttons.
-- **X / Y / L / R / Start:** Emulated Space / Enter / Backspace / Shift / Break.
-- **Select:** Open or close the on-screen keyboard. Use the D-pad to choose a
-  key, A to type it, and B to close the keyboard.
+- **D-pad / left analog stick:** Move the emulated joystick by default.
+- **A / B:** Joystick fire buttons by default.
+- **X / Y / Start:** Emulated N / Y / Enter by default.
+- **L1/L2/L3 / R1/R2/R3:** Unassigned by default.
+- **Select:** Open or dismiss the on-screen keyboard by default. Use the D-pad
+  to choose a key and A to type it.
 - **Keyboard:** Type directly using your host keyboard.
+
+In Core Options > Controls, assign RetroPad buttons to emulated keyboard keys
+or joystick actions. You can also assign **Toggle on-screen keyboard** to any
+RetroPad button; Select has this action by default. The D-pad moves through the
+on-screen keyboard and A types the selected key while it is open. The left and
+right sticks can be routed to an emulated joystick or disabled. Use RetroArch's
+input remapping to bind your physical controls to those targets.
 
 For paddle games, turn on **Paddle Controls** in Core Options. D-pad Left/Right
 nudge the paddle at the selected **Paddle Speed**; left-stick horizontal

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Owns keyboard, joypad, paddle controls, and the on-screen keyboard. */
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "libretro_internal.h"
@@ -25,12 +26,27 @@ struct libretro_joystick_control {
 	bool button;
 };
 
+enum libretro_input_action_type {
+	LIBRETRO_INPUT_ACTION_DISABLED,
+	LIBRETRO_INPUT_ACTION_OSK_TOGGLE,
+	LIBRETRO_INPUT_ACTION_UNICODE,
+	LIBRETRO_INPUT_ACTION_SCANCODE,
+	LIBRETRO_INPUT_ACTION_JOYSTICK,
+};
+
+struct libretro_input_action {
+	const char *name;
+	enum libretro_input_action_type type;
+	unsigned value;
+};
+
 enum {
 	LIBRETRO_KEY_NONE,
 	LIBRETRO_KEY_UNICODE,
 	LIBRETRO_KEY_SCANCODE,
 };
 
+#define LIBRETRO_INPUT_ACTION_MAX RETRO_NUM_CORE_OPTION_VALUES_MAX
 #define OSK_CHAR(c) { NULL, (unsigned char)(c), true }
 #define OSK_SCAN(s, text) { text, s, false }
 static const struct libretro_osk_key onscreen_keyboard_keys[5][10] = {
@@ -52,21 +68,28 @@ static const struct libretro_osk_key onscreen_keyboard_keys[5][10] = {
 #undef OSK_CHAR
 
 #define INPUT_DESC(p, d, i, n, label) { p, d, i, n, label }
-static const struct retro_input_descriptor input_descriptors[] = {
-	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP, "Joystick 1 Up / OSK Up"),
-	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN, "Joystick 1 Down / OSK Down"),
-	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT, "Joystick 1 Left / Paddle Nudge Left / OSK Left"),
-	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT, "Joystick 1 Right / Paddle Nudge Right / OSK Right"),
-	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A, "Joystick 1 Fire / OSK Type"),
-	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B, "Joystick 1 Fire 2 / OSK Close"),
-	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_X, "Keyboard Space"),
-	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_Y, "Keyboard Enter"),
-	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L, "Keyboard Backspace"),
-	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R, "Keyboard Shift"),
-	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_SELECT, "Toggle on-screen keyboard"),
-	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_START, "Keyboard Break"),
-	INPUT_DESC(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X, "Joystick 1 X"),
-	INPUT_DESC(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_Y, "Joystick 1 Y"),
+static char input_target_descriptions[LIBRETRO_INPUT_TARGET_COUNT][64];
+static struct retro_input_descriptor input_descriptors[] = {
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A, input_target_descriptions[RETRO_DEVICE_ID_JOYPAD_A]),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B, input_target_descriptions[RETRO_DEVICE_ID_JOYPAD_B]),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_X, input_target_descriptions[RETRO_DEVICE_ID_JOYPAD_X]),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_Y, input_target_descriptions[RETRO_DEVICE_ID_JOYPAD_Y]),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP, input_target_descriptions[RETRO_DEVICE_ID_JOYPAD_UP]),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN, input_target_descriptions[RETRO_DEVICE_ID_JOYPAD_DOWN]),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT, input_target_descriptions[RETRO_DEVICE_ID_JOYPAD_LEFT]),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT, input_target_descriptions[RETRO_DEVICE_ID_JOYPAD_RIGHT]),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L, input_target_descriptions[RETRO_DEVICE_ID_JOYPAD_L]),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L2, input_target_descriptions[RETRO_DEVICE_ID_JOYPAD_L2]),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L3, input_target_descriptions[RETRO_DEVICE_ID_JOYPAD_L3]),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R, input_target_descriptions[RETRO_DEVICE_ID_JOYPAD_R]),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R2, input_target_descriptions[RETRO_DEVICE_ID_JOYPAD_R2]),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R3, input_target_descriptions[RETRO_DEVICE_ID_JOYPAD_R3]),
+	INPUT_DESC(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X, "Left Stick X"),
+	INPUT_DESC(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_Y, "Left Stick Y"),
+	INPUT_DESC(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_X, "Right Stick X"),
+	INPUT_DESC(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_RIGHT, RETRO_DEVICE_ID_ANALOG_Y, "Right Stick Y"),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_SELECT, input_target_descriptions[RETRO_DEVICE_ID_JOYPAD_SELECT]),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_START, input_target_descriptions[RETRO_DEVICE_ID_JOYPAD_START]),
 	INPUT_DESC(1, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP, "Joystick 2 Up"),
 	INPUT_DESC(1, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN, "Joystick 2 Down"),
 	INPUT_DESC(1, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT, "Joystick 2 Left"),
@@ -81,21 +104,14 @@ static retro_environment_t environ_cb;
 static retro_input_poll_t input_poll_cb;
 static retro_input_state_t input_state_cb;
 static struct libretro_key_state keyboard_key_state[512];
-static bool joypad_key_pressed[5];
-static const unsigned joypad_key_button[5] = {
-	RETRO_DEVICE_ID_JOYPAD_X,
-	RETRO_DEVICE_ID_JOYPAD_Y,
-	RETRO_DEVICE_ID_JOYPAD_L,
-	RETRO_DEVICE_ID_JOYPAD_R,
-	RETRO_DEVICE_ID_JOYPAD_START,
-};
-static const unsigned joypad_key_scancode[5] = {
-	DSCAN_SPACE,
-	DSCAN_ENTER,
-	DSCAN_BACKSPACE,
-	DSCAN_SHIFT,
-	DSCAN_BREAK,
-};
+static struct libretro_input_action input_actions[LIBRETRO_INPUT_ACTION_MAX];
+static struct retro_core_option_value input_action_option_values[LIBRETRO_INPUT_ACTION_MAX];
+static char input_action_names[LIBRETRO_INPUT_ACTION_MAX][32];
+static unsigned input_action_count;
+static bool input_actions_initialized;
+static unsigned mapped_input_actions[LIBRETRO_INPUT_TARGET_COUNT];
+static unsigned mapped_key_press_counts[LIBRETRO_INPUT_ACTION_MAX];
+static bool joypad_target_pressed[LIBRETRO_INPUT_TARGET_COUNT];
 static unsigned controller_device[JOYSTICK_NUM_PORTS] = {
 	RETRO_DEVICE_JOYPAD, RETRO_DEVICE_JOYPAD
 };
@@ -104,7 +120,7 @@ static bool paddle_controls_enabled;
 static int32_t paddle_control_position;
 static int32_t paddle_control_speed = 1024;
 static bool onscreen_keyboard_visible;
-static bool onscreen_keyboard_select_was_pressed;
+static bool onscreen_keyboard_toggle_was_pressed;
 static bool onscreen_keyboard_a_was_pressed;
 static bool onscreen_keyboard_key_held;
 static bool onscreen_keyboard_suppress_joystick;
@@ -114,6 +130,181 @@ static unsigned onscreen_keyboard_nav_repeat;
 static unsigned onscreen_keyboard_nav_previous;
 static unsigned onscreen_keyboard_held_key;
 static bool onscreen_keyboard_held_unicode;
+static unsigned analog_stick_targets[LIBRETRO_ANALOG_STICK_COUNT] = { 1, 0 };
+static const char * const default_input_action_names[LIBRETRO_INPUT_TARGET_COUNT] = {
+	"Joystick 1 Fire 2",
+	"Keyboard: Y",
+	"Toggle on-screen keyboard",
+	"Keyboard: Enter",
+	"Joystick 1 Up",
+	"Joystick 1 Down",
+	"Joystick 1 Left",
+	"Joystick 1 Right",
+	"Joystick 1 Fire",
+	"Keyboard: N",
+	"Disabled",
+	"Disabled",
+	"Disabled",
+	"Disabled",
+	"Disabled",
+	"Disabled",
+};
+
+enum {
+	LIBRETRO_JOYSTICK_1_UP = 1,
+	LIBRETRO_JOYSTICK_1_DOWN,
+	LIBRETRO_JOYSTICK_1_LEFT,
+	LIBRETRO_JOYSTICK_1_RIGHT,
+	LIBRETRO_JOYSTICK_1_FIRE,
+	LIBRETRO_JOYSTICK_1_FIRE_2,
+	LIBRETRO_JOYSTICK_2_UP,
+	LIBRETRO_JOYSTICK_2_DOWN,
+	LIBRETRO_JOYSTICK_2_LEFT,
+	LIBRETRO_JOYSTICK_2_RIGHT,
+	LIBRETRO_JOYSTICK_2_FIRE,
+	LIBRETRO_JOYSTICK_2_FIRE_2,
+};
+
+static void add_input_action(const char *name, enum libretro_input_action_type type,
+			     unsigned value) {
+	if (input_action_count + 1 >= LIBRETRO_INPUT_ACTION_MAX) {
+		fprintf(stderr, "[xroar-libretro] Input action list exceeds libretro's option limit.\n");
+		return;
+	}
+	unsigned index = input_action_count++;
+	snprintf(input_action_names[index], sizeof(input_action_names[index]), "%s", name);
+	input_actions[index] = (struct libretro_input_action){
+		.name = input_action_names[index],
+		.type = type,
+		.value = value,
+	};
+	input_action_option_values[index] = (struct retro_core_option_value){
+		.value = input_action_names[index],
+	};
+}
+
+static void initialize_input_actions(void) {
+	if (input_actions_initialized)
+		return;
+	input_actions_initialized = true;
+	add_input_action("Disabled", LIBRETRO_INPUT_ACTION_DISABLED, 0);
+	add_input_action("Toggle on-screen keyboard", LIBRETRO_INPUT_ACTION_OSK_TOGGLE, 0);
+	add_input_action("Joystick 1 Up", LIBRETRO_INPUT_ACTION_JOYSTICK, LIBRETRO_JOYSTICK_1_UP);
+	add_input_action("Joystick 1 Down", LIBRETRO_INPUT_ACTION_JOYSTICK, LIBRETRO_JOYSTICK_1_DOWN);
+	add_input_action("Joystick 1 Left", LIBRETRO_INPUT_ACTION_JOYSTICK, LIBRETRO_JOYSTICK_1_LEFT);
+	add_input_action("Joystick 1 Right", LIBRETRO_INPUT_ACTION_JOYSTICK, LIBRETRO_JOYSTICK_1_RIGHT);
+	add_input_action("Joystick 1 Fire", LIBRETRO_INPUT_ACTION_JOYSTICK, LIBRETRO_JOYSTICK_1_FIRE);
+	add_input_action("Joystick 1 Fire 2", LIBRETRO_INPUT_ACTION_JOYSTICK, LIBRETRO_JOYSTICK_1_FIRE_2);
+	add_input_action("Joystick 2 Up", LIBRETRO_INPUT_ACTION_JOYSTICK, LIBRETRO_JOYSTICK_2_UP);
+	add_input_action("Joystick 2 Down", LIBRETRO_INPUT_ACTION_JOYSTICK, LIBRETRO_JOYSTICK_2_DOWN);
+	add_input_action("Joystick 2 Left", LIBRETRO_INPUT_ACTION_JOYSTICK, LIBRETRO_JOYSTICK_2_LEFT);
+	add_input_action("Joystick 2 Right", LIBRETRO_INPUT_ACTION_JOYSTICK, LIBRETRO_JOYSTICK_2_RIGHT);
+	add_input_action("Joystick 2 Fire", LIBRETRO_INPUT_ACTION_JOYSTICK, LIBRETRO_JOYSTICK_2_FIRE);
+	add_input_action("Joystick 2 Fire 2", LIBRETRO_INPUT_ACTION_JOYSTICK, LIBRETRO_JOYSTICK_2_FIRE_2);
+
+	static const char keyboard_characters[] =
+		"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!\"#$%&'()*+,-./:;<=>?@[\\]^_`{}~";
+	for (const char *character = keyboard_characters; *character; ++character) {
+		char name[32];
+		snprintf(name, sizeof(name), "Keyboard: %c", *character);
+		add_input_action(name, LIBRETRO_INPUT_ACTION_UNICODE, (unsigned char)*character);
+	}
+	add_input_action("Keyboard: Vertical bar", LIBRETRO_INPUT_ACTION_UNICODE, '|');
+
+	static const struct {
+		const char *name;
+		unsigned scancode;
+	} keyboard_scancodes[] = {
+		{ "Keyboard: Space", DSCAN_SPACE },
+		{ "Keyboard: Enter", DSCAN_ENTER },
+		{ "Keyboard: Backspace", DSCAN_BACKSPACE },
+		{ "Keyboard: Clear", DSCAN_CLEAR },
+		{ "Keyboard: Shift", DSCAN_SHIFT },
+		{ "Keyboard: Control", DSCAN_CTRL },
+		{ "Keyboard: Alt", DSCAN_ALT },
+		{ "Keyboard: Break", DSCAN_BREAK },
+		{ "Keyboard: Left", DSCAN_LEFT },
+		{ "Keyboard: Right", DSCAN_RIGHT },
+		{ "Keyboard: Up", DSCAN_UP },
+		{ "Keyboard: Down", DSCAN_DOWN },
+		{ "Keyboard: F1", DSCAN_F1 },
+		{ "Keyboard: F2", DSCAN_F2 },
+	};
+	for (unsigned i = 0; i < sizeof(keyboard_scancodes) / sizeof(keyboard_scancodes[0]); ++i)
+		add_input_action(keyboard_scancodes[i].name, LIBRETRO_INPUT_ACTION_SCANCODE,
+				 keyboard_scancodes[i].scancode);
+}
+
+const struct retro_core_option_value *libretro_input_action_values(void) {
+	initialize_input_actions();
+	return input_action_option_values;
+}
+
+static int find_input_action(const char *name) {
+	initialize_input_actions();
+	if (!name)
+		return -1;
+	for (unsigned i = 0; i < input_action_count; ++i) {
+		if (strcmp(input_actions[i].name, name) == 0)
+			return (int)i;
+	}
+	return -1;
+}
+
+static bool input_target_is_osk_toggle(unsigned target) {
+	if (target >= LIBRETRO_INPUT_TARGET_COUNT)
+		return false;
+	unsigned action = mapped_input_actions[target];
+	return action < input_action_count &&
+		input_actions[action].type == LIBRETRO_INPUT_ACTION_OSK_TOGGLE;
+}
+
+static void release_mapped_keyboard_actions(void) {
+	struct keyboard_interface *keyboard = xroar.keyboard_interface;
+	for (unsigned i = 0; i < input_action_count; ++i) {
+		if (mapped_key_press_counts[i] == 0)
+			continue;
+		if (keyboard && input_actions[i].type == LIBRETRO_INPUT_ACTION_UNICODE)
+			keyboard_unicode_release(keyboard, input_actions[i].value);
+		else if (keyboard && input_actions[i].type == LIBRETRO_INPUT_ACTION_SCANCODE)
+			keyboard_release(keyboard, (int)input_actions[i].value);
+		mapped_key_press_counts[i] = 0;
+	}
+}
+
+static void update_input_descriptors(void) {
+	initialize_input_actions();
+	for (unsigned i = 0; i < LIBRETRO_INPUT_TARGET_COUNT; ++i) {
+		unsigned action = mapped_input_actions[i];
+		const char *label = action < input_action_count
+			? input_actions[action].name : "Unassigned";
+		bool toggle_osk = input_target_is_osk_toggle(i);
+		const char *overlay_action = NULL;
+		if (!toggle_osk) {
+			switch (i) {
+			case RETRO_DEVICE_ID_JOYPAD_A: overlay_action = " / OSK Type"; break;
+			case RETRO_DEVICE_ID_JOYPAD_UP: overlay_action = " / OSK Up"; break;
+			case RETRO_DEVICE_ID_JOYPAD_DOWN: overlay_action = " / OSK Down"; break;
+			case RETRO_DEVICE_ID_JOYPAD_LEFT: overlay_action = " / OSK Left"; break;
+			case RETRO_DEVICE_ID_JOYPAD_RIGHT: overlay_action = " / OSK Right"; break;
+			default: break;
+			}
+		}
+		const char *paddle_action = "";
+		if (paddle_controls_enabled && action < input_action_count &&
+		    input_actions[action].type == LIBRETRO_INPUT_ACTION_JOYSTICK &&
+		    input_actions[action].value == LIBRETRO_JOYSTICK_1_LEFT)
+			paddle_action = " / Paddle Nudge Left";
+		else if (paddle_controls_enabled && action < input_action_count &&
+			 input_actions[action].type == LIBRETRO_INPUT_ACTION_JOYSTICK &&
+			 input_actions[action].value == LIBRETRO_JOYSTICK_1_RIGHT)
+			paddle_action = " / Paddle Nudge Right";
+		snprintf(input_target_descriptions[i], sizeof(input_target_descriptions[i]),
+			 "%s%s%s", label, paddle_action, overlay_action ? overlay_action : "");
+	}
+	if (environ_cb)
+		(void)environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, input_descriptors);
+}
 
 static int libretro_key_scancode(unsigned keycode) {
 	switch (keycode) {
@@ -184,7 +375,7 @@ void libretro_input_set_active(bool value) {
 	if (!active) {
 		paddle_control_position = 0;
 		onscreen_keyboard_visible = false;
-		onscreen_keyboard_select_was_pressed = false;
+		onscreen_keyboard_toggle_was_pressed = false;
 		onscreen_keyboard_a_was_pressed = false;
 		onscreen_keyboard_nav_previous = 0;
 	}
@@ -198,16 +389,49 @@ void libretro_input_set_controller_port_device(unsigned port, unsigned device) {
 void libretro_input_init(void) {
 	if (!environ_cb)
 		return;
+	libretro_input_read_options();
 	struct retro_keyboard_callback keyboard_callback = {
 		.callback = libretro_keyboard_event,
 	};
 	(void)environ_cb(RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK, &keyboard_callback);
-	(void)environ_cb(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS,
-			 (void *)input_descriptors);
 }
 
 void libretro_input_read_options(void) {
 	libretro_options_read_paddle(&paddle_controls_enabled, &paddle_control_speed);
+	release_mapped_keyboard_actions();
+	initialize_input_actions();
+	for (unsigned i = 0; i < LIBRETRO_INPUT_TARGET_COUNT; ++i) {
+		const char *value = libretro_options_input_action(i);
+		int action = find_input_action(value ? value : default_input_action_names[i]);
+		if (action < 0) {
+			fprintf(stderr, "[xroar-libretro] Unknown action for RetroPad target %u; using default.\n",
+				i);
+			action = find_input_action(default_input_action_names[i]);
+		}
+		mapped_input_actions[i] = action >= 0 ? (unsigned)action : 0;
+	}
+	static const char * const default_stick_targets[LIBRETRO_ANALOG_STICK_COUNT] = {
+		"Joystick 1 (analog)",
+		"Disabled",
+	};
+	for (unsigned i = 0; i < LIBRETRO_ANALOG_STICK_COUNT; ++i) {
+		const char *value = libretro_options_input_stick(i);
+		if (!value)
+			value = default_stick_targets[i];
+		if (strcmp(value, "Joystick 1 (analog)") == 0)
+			analog_stick_targets[i] = 1;
+		else if (strcmp(value, "Joystick 2 (analog)") == 0)
+			analog_stick_targets[i] = 2;
+		else if (strcmp(value, "Disabled") == 0)
+			analog_stick_targets[i] = 0;
+		else {
+			fprintf(stderr, "[xroar-libretro] Unknown target for %s stick; disabling it.\n",
+				i == RETRO_DEVICE_INDEX_ANALOG_LEFT ? "left" : "right");
+			analog_stick_targets[i] = 0;
+		}
+	}
+	onscreen_keyboard_toggle_was_pressed = false;
+	update_input_descriptors();
 }
 
 void libretro_input_release_all(void) {
@@ -222,11 +446,7 @@ void libretro_input_release_all(void) {
 			keyboard_unicode_release(keyboard, state->value);
 		*state = (struct libretro_key_state){0};
 	}
-	for (unsigned i = 0; i < sizeof(joypad_key_pressed) / sizeof(joypad_key_pressed[0]); ++i) {
-		if (joypad_key_pressed[i])
-			keyboard_release(keyboard, joypad_key_scancode[i]);
-		joypad_key_pressed[i] = false;
-	}
+	release_mapped_keyboard_actions();
 	if (onscreen_keyboard_key_held) {
 		if (onscreen_keyboard_held_unicode)
 			keyboard_unicode_release(keyboard, onscreen_keyboard_held_key);
@@ -236,8 +456,55 @@ void libretro_input_release_all(void) {
 	}
 }
 
+static void update_mapped_keyboard_actions(bool enabled) {
+	struct keyboard_interface *keyboard = xroar.keyboard_interface;
+	if (!keyboard)
+		return;
+	unsigned next_counts[LIBRETRO_INPUT_ACTION_MAX] = {0};
+	if (enabled) {
+		for (unsigned i = 0; i < LIBRETRO_INPUT_TARGET_COUNT; ++i) {
+			unsigned action = mapped_input_actions[i];
+			if (joypad_target_pressed[i] && action < input_action_count &&
+			    (input_actions[action].type == LIBRETRO_INPUT_ACTION_UNICODE ||
+			     input_actions[action].type == LIBRETRO_INPUT_ACTION_SCANCODE))
+				next_counts[action]++;
+		}
+	}
+	for (unsigned i = 0; i < input_action_count; ++i) {
+		if (next_counts[i] == 0 && mapped_key_press_counts[i] != 0) {
+			if (input_actions[i].type == LIBRETRO_INPUT_ACTION_UNICODE)
+				keyboard_unicode_release(keyboard, input_actions[i].value);
+			else if (input_actions[i].type == LIBRETRO_INPUT_ACTION_SCANCODE)
+				keyboard_release(keyboard, (int)input_actions[i].value);
+		} else if (next_counts[i] != 0 && mapped_key_press_counts[i] == 0) {
+			if (input_actions[i].type == LIBRETRO_INPUT_ACTION_UNICODE)
+				keyboard_unicode_press(keyboard, input_actions[i].value);
+			else if (input_actions[i].type == LIBRETRO_INPUT_ACTION_SCANCODE)
+				keyboard_press(keyboard, (int)input_actions[i].value);
+		}
+		mapped_key_press_counts[i] = next_counts[i];
+	}
+}
+
+static unsigned onscreen_keyboard_navigation_state(void) {
+	unsigned nav = 0;
+	if (joypad_target_pressed[RETRO_DEVICE_ID_JOYPAD_LEFT])
+		nav |= 1u << RETRO_DEVICE_ID_JOYPAD_LEFT;
+	if (joypad_target_pressed[RETRO_DEVICE_ID_JOYPAD_RIGHT])
+		nav |= 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+	if (joypad_target_pressed[RETRO_DEVICE_ID_JOYPAD_UP])
+		nav |= 1u << RETRO_DEVICE_ID_JOYPAD_UP;
+	if (joypad_target_pressed[RETRO_DEVICE_ID_JOYPAD_DOWN])
+		nav |= 1u << RETRO_DEVICE_ID_JOYPAD_DOWN;
+	return nav;
+}
+
 static void update_joypad_keys(void) {
 	struct keyboard_interface *keyboard = xroar.keyboard_interface;
+	for (unsigned i = 0; i < LIBRETRO_INPUT_TARGET_COUNT; ++i)
+		joypad_target_pressed[i] = input_state_cb &&
+			controller_device[0] != RETRO_DEVICE_NONE &&
+			input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, i) != 0;
 	if (!keyboard)
 		return;
 	onscreen_keyboard_suppress_joystick = false;
@@ -248,30 +515,27 @@ static void update_joypad_keys(void) {
 			keyboard_release(keyboard, (int)onscreen_keyboard_held_key);
 		onscreen_keyboard_key_held = false;
 	}
-	bool select_pressed = input_state_cb && controller_device[0] != RETRO_DEVICE_NONE &&
-		input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_SELECT) != 0;
-	if (select_pressed && !onscreen_keyboard_select_was_pressed)
-		onscreen_keyboard_visible = !onscreen_keyboard_visible;
-	onscreen_keyboard_select_was_pressed = select_pressed;
-	if (onscreen_keyboard_visible) {
-		for (unsigned i = 0; i < sizeof(joypad_key_pressed) / sizeof(joypad_key_pressed[0]); ++i) {
-			if (joypad_key_pressed[i])
-				keyboard_release(keyboard, joypad_key_scancode[i]);
-			joypad_key_pressed[i] = false;
+	bool toggle_pressed = false;
+	for (unsigned i = 0; i < LIBRETRO_INPUT_TARGET_COUNT; ++i) {
+		if (joypad_target_pressed[i] && input_target_is_osk_toggle(i)) {
+			toggle_pressed = true;
+			break;
 		}
-		if (input_state_cb && input_state_cb(0, RETRO_DEVICE_JOYPAD, 0,
-						     RETRO_DEVICE_ID_JOYPAD_B)) {
-			onscreen_keyboard_visible = false;
-			onscreen_keyboard_suppress_joystick = true;
-			onscreen_keyboard_nav_previous = 0;
-			onscreen_keyboard_a_was_pressed = true;
+	}
+	bool toggle_just_pressed = toggle_pressed && !onscreen_keyboard_toggle_was_pressed;
+	if (toggle_just_pressed)
+		onscreen_keyboard_visible = !onscreen_keyboard_visible;
+	onscreen_keyboard_toggle_was_pressed = toggle_pressed;
+	if (onscreen_keyboard_visible) {
+		update_mapped_keyboard_actions(false);
+		unsigned nav = onscreen_keyboard_navigation_state();
+		if (toggle_just_pressed) {
+			onscreen_keyboard_nav_previous = nav;
+			onscreen_keyboard_nav_repeat = 0;
+			onscreen_keyboard_a_was_pressed =
+				joypad_target_pressed[RETRO_DEVICE_ID_JOYPAD_A];
 			return;
 		}
-		unsigned nav = 0;
-		if (input_state_cb && input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT)) nav |= 1u << RETRO_DEVICE_ID_JOYPAD_LEFT;
-		if (input_state_cb && input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT)) nav |= 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
-		if (input_state_cb && input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP)) nav |= 1u << RETRO_DEVICE_ID_JOYPAD_UP;
-		if (input_state_cb && input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN)) nav |= 1u << RETRO_DEVICE_ID_JOYPAD_DOWN;
 		if (nav && nav != onscreen_keyboard_nav_previous) {
 			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_LEFT)) onscreen_keyboard_column = (onscreen_keyboard_column + 9) % 10;
 			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT)) onscreen_keyboard_column = (onscreen_keyboard_column + 1) % 10;
@@ -288,8 +552,7 @@ static void update_joypad_keys(void) {
 			onscreen_keyboard_nav_repeat = 0;
 		}
 		onscreen_keyboard_nav_previous = nav;
-		bool a_pressed = input_state_cb && input_state_cb(0, RETRO_DEVICE_JOYPAD, 0,
-							  RETRO_DEVICE_ID_JOYPAD_A);
+		bool a_pressed = joypad_target_pressed[RETRO_DEVICE_ID_JOYPAD_A];
 		if (a_pressed && !onscreen_keyboard_a_was_pressed) {
 			const struct libretro_osk_key *key = &onscreen_keyboard_keys[
 				onscreen_keyboard_row][onscreen_keyboard_column];
@@ -305,36 +568,109 @@ static void update_joypad_keys(void) {
 		return;
 	}
 	onscreen_keyboard_nav_previous = 0;
-	onscreen_keyboard_a_was_pressed = input_state_cb &&
-		input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A);
-	for (unsigned i = 0; i < sizeof(joypad_key_pressed) / sizeof(joypad_key_pressed[0]); ++i) {
-		bool pressed = input_state_cb && controller_device[0] != RETRO_DEVICE_NONE &&
-			input_state_cb(0, RETRO_DEVICE_JOYPAD, 0, joypad_key_button[i]) != 0;
-		if (pressed != joypad_key_pressed[i]) {
-			if (pressed)
-				keyboard_press(keyboard, joypad_key_scancode[i]);
-			else
-				keyboard_release(keyboard, joypad_key_scancode[i]);
-			joypad_key_pressed[i] = pressed;
-		}
+	onscreen_keyboard_a_was_pressed = joypad_target_pressed[RETRO_DEVICE_ID_JOYPAD_A];
+	update_mapped_keyboard_actions(true);
+}
+
+static bool joystick_action_pressed(unsigned action) {
+	if (onscreen_keyboard_visible || onscreen_keyboard_suppress_joystick)
+		return false;
+	for (unsigned i = 0; i < LIBRETRO_INPUT_TARGET_COUNT; ++i) {
+		unsigned mapped_action = mapped_input_actions[i];
+		if (joypad_target_pressed[i] && mapped_action < input_action_count &&
+		    input_actions[mapped_action].type == LIBRETRO_INPUT_ACTION_JOYSTICK &&
+		    input_actions[mapped_action].value == action)
+			return true;
 	}
+	return false;
+}
+
+static bool joystick_port_has_remapped_input(unsigned port) {
+	unsigned first_action = port == 0 ? LIBRETRO_JOYSTICK_1_UP :
+		LIBRETRO_JOYSTICK_2_UP;
+	unsigned last_action = port == 0 ? LIBRETRO_JOYSTICK_1_FIRE_2 :
+		LIBRETRO_JOYSTICK_2_FIRE_2;
+	for (unsigned i = 0; i < LIBRETRO_INPUT_TARGET_COUNT; ++i) {
+		unsigned action = mapped_input_actions[i];
+		if (action < input_action_count &&
+		    input_actions[action].type == LIBRETRO_INPUT_ACTION_JOYSTICK &&
+		    input_actions[action].value >= first_action &&
+		    input_actions[action].value <= last_action)
+			return true;
+	}
+	return false;
+}
+
+static bool analog_stick_routes_to(unsigned port) {
+	for (unsigned i = 0; i < LIBRETRO_ANALOG_STICK_COUNT; ++i) {
+		if (controller_device[0] != RETRO_DEVICE_NONE &&
+		    analog_stick_targets[i] == port + 1)
+			return true;
+	}
+	return port == 1 && controller_device[1] != RETRO_DEVICE_NONE;
+}
+
+static int16_t analog_stick_axis(unsigned input_port, unsigned stick, unsigned axis) {
+	unsigned index = stick == 0 ? RETRO_DEVICE_INDEX_ANALOG_LEFT :
+		RETRO_DEVICE_INDEX_ANALOG_RIGHT;
+	return input_state_cb(input_port, RETRO_DEVICE_ANALOG, index,
+			      axis ? RETRO_DEVICE_ID_ANALOG_Y : RETRO_DEVICE_ID_ANALOG_X);
+}
+
+static int32_t absolute_axis_value(int16_t value) {
+	return value < 0 ? -(int32_t)value : value;
 }
 
 static int16_t joystick_axis_state(unsigned port, unsigned axis) {
-	if (!input_state_cb || controller_device[port] == RETRO_DEVICE_NONE ||
+	if (!input_state_cb ||
+	    (controller_device[port] == RETRO_DEVICE_NONE &&
+	     !joystick_port_has_remapped_input(port) &&
+	     !analog_stick_routes_to(port)) ||
 	    (port == 0 && (onscreen_keyboard_visible || onscreen_keyboard_suppress_joystick)))
 		return 0;
-	int16_t value = input_state_cb(port, RETRO_DEVICE_ANALOG,
-					      RETRO_DEVICE_INDEX_ANALOG_LEFT,
-					      axis ? RETRO_DEVICE_ID_ANALOG_Y : RETRO_DEVICE_ID_ANALOG_X);
+	int16_t value = 0;
+	if (controller_device[0] != RETRO_DEVICE_NONE &&
+	    !onscreen_keyboard_visible && !onscreen_keyboard_suppress_joystick) {
+		for (unsigned stick = 0; stick < LIBRETRO_ANALOG_STICK_COUNT; ++stick) {
+			if (analog_stick_targets[stick] != port + 1)
+				continue;
+			int16_t candidate = analog_stick_axis(0, stick, axis);
+			if (absolute_axis_value(candidate) > absolute_axis_value(value))
+				value = candidate;
+		}
+	}
+	if (port == 1 && controller_device[1] != RETRO_DEVICE_NONE) {
+		int16_t candidate = analog_stick_axis(1, 0, axis);
+		if (absolute_axis_value(candidate) > absolute_axis_value(value))
+			value = candidate;
+	}
 	if (value > -8192 && value < 8192) {
 		value = 0;
-		if (input_state_cb(port, RETRO_DEVICE_JOYPAD, 0,
-				   axis ? RETRO_DEVICE_ID_JOYPAD_UP : RETRO_DEVICE_ID_JOYPAD_LEFT))
-			value = INT16_MIN;
-		if (input_state_cb(port, RETRO_DEVICE_JOYPAD, 0,
-				   axis ? RETRO_DEVICE_ID_JOYPAD_DOWN : RETRO_DEVICE_ID_JOYPAD_RIGHT))
-			value = INT16_MAX;
+		if (port == 0) {
+			if (joystick_action_pressed(axis ? LIBRETRO_JOYSTICK_1_UP :
+						    LIBRETRO_JOYSTICK_1_LEFT))
+				value = INT16_MIN;
+			if (joystick_action_pressed(axis ? LIBRETRO_JOYSTICK_1_DOWN :
+						    LIBRETRO_JOYSTICK_1_RIGHT))
+				value = INT16_MAX;
+		} else {
+			unsigned negative_action = axis ? LIBRETRO_JOYSTICK_2_UP :
+				LIBRETRO_JOYSTICK_2_LEFT;
+			unsigned positive_action = axis ? LIBRETRO_JOYSTICK_2_DOWN :
+				LIBRETRO_JOYSTICK_2_RIGHT;
+			if (joystick_action_pressed(negative_action) ||
+			    (controller_device[port] != RETRO_DEVICE_NONE &&
+			     input_state_cb(port, RETRO_DEVICE_JOYPAD, 0,
+					    axis ? RETRO_DEVICE_ID_JOYPAD_UP :
+					    RETRO_DEVICE_ID_JOYPAD_LEFT)))
+				value = INT16_MIN;
+			if (joystick_action_pressed(positive_action) ||
+			    (controller_device[port] != RETRO_DEVICE_NONE &&
+			     input_state_cb(port, RETRO_DEVICE_JOYPAD, 0,
+					    axis ? RETRO_DEVICE_ID_JOYPAD_DOWN :
+					    RETRO_DEVICE_ID_JOYPAD_RIGHT)))
+				value = INT16_MAX;
+		}
 	}
 	return value;
 }
@@ -344,10 +680,8 @@ static void update_paddle_controls(void) {
 	    controller_device[0] == RETRO_DEVICE_NONE ||
 	    onscreen_keyboard_visible || onscreen_keyboard_suppress_joystick)
 		return;
-	bool left = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0,
-				   RETRO_DEVICE_ID_JOYPAD_LEFT) != 0;
-	bool right = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0,
-				    RETRO_DEVICE_ID_JOYPAD_RIGHT) != 0;
+	bool left = joystick_action_pressed(LIBRETRO_JOYSTICK_1_LEFT);
+	bool right = joystick_action_pressed(LIBRETRO_JOYSTICK_1_RIGHT);
 	int16_t analog_x = input_state_cb(0, RETRO_DEVICE_ANALOG,
 					  RETRO_DEVICE_INDEX_ANALOG_LEFT,
 					  RETRO_DEVICE_ID_ANALOG_X);
@@ -428,12 +762,23 @@ static int joystick_read(void *sptr) {
 			return 32768;
 		return paddle_control_position + 32768;
 	}
-	if (!input_state_cb || controller_device[control->port] == RETRO_DEVICE_NONE ||
+	if (!input_state_cb ||
+	    (controller_device[control->port] == RETRO_DEVICE_NONE &&
+	     !joystick_port_has_remapped_input(control->port)) ||
 	    (control->port == 0 && (onscreen_keyboard_visible || onscreen_keyboard_suppress_joystick)))
 		return control->button ? 0 : 32768;
 	if (control->button) {
-		unsigned id = control->control ? RETRO_DEVICE_ID_JOYPAD_B : RETRO_DEVICE_ID_JOYPAD_A;
-		return input_state_cb(control->port, RETRO_DEVICE_JOYPAD, 0, id) != 0;
+		if (control->port == 0) {
+			unsigned action = control->control ? LIBRETRO_JOYSTICK_1_FIRE_2 :
+				LIBRETRO_JOYSTICK_1_FIRE;
+			return joystick_action_pressed(action);
+		}
+		unsigned action = control->control ? LIBRETRO_JOYSTICK_2_FIRE_2 :
+			LIBRETRO_JOYSTICK_2_FIRE;
+		unsigned id = control->control ? RETRO_DEVICE_ID_JOYPAD_B :
+			RETRO_DEVICE_ID_JOYPAD_A;
+		return joystick_action_pressed(action) ||
+			input_state_cb(control->port, RETRO_DEVICE_JOYPAD, 0, id) != 0;
 	}
 	return (int)joystick_axis_state(control->port, control->control) + 32768;
 }
@@ -521,7 +866,7 @@ void libretro_input_draw_overlay(uint32_t *frame, unsigned width, unsigned heigh
 	unsigned panel_y = height > panel_height + margin ? height - panel_height - margin : 0;
 	osk_fill(frame, width, height, 0, panel_y, width, panel_height + margin, 0xff101820);
 	osk_text(frame, width, height, margin + 3, panel_y + 7,
-		 "D PAD MOVE A TYPE B CLOSE", 0xffffffff);
+		 "D PAD MOVE A TYPE TOGGLE CLOSE", 0xffffffff);
 	unsigned grid_y = panel_y + 24;
 	for (unsigned row = 0; row < 5; ++row) {
 		for (unsigned col = 0; col < 10; ++col) {
