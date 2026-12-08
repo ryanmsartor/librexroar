@@ -1,7 +1,7 @@
 /* Minimal libretro frontend for XRoar.
  *
  * This file is intended to be linked with XRoar's core sources, excluding
- * main_unix.c.  It currently leaves input mapping and video rendering for later.
+ * main_unix.c.  It currently leaves input mapping for later.
  */
 
 #include <stddef.h>
@@ -13,8 +13,12 @@
 
 #include "xroar/src/ao.h"
 #include "xroar/src/events.h"
+#include "xroar/src/messenger.h"
 #include "xroar/src/module.h"
 #include "xroar/src/sound.h"
+#include "xroar/src/ui.h"
+#include "xroar/src/vo.h"
+#include "xroar/src/vo_render.h"
 #include "xroar/src/xroar.h"
 
 static retro_video_refresh_t video_cb;
@@ -28,6 +32,10 @@ static retro_environment_t environ_cb;
 #define AUDIO_BLOCK_FRAMES 1024
 #define AUDIO_QUEUE_FRAMES 16384
 #define AUDIO_FRAME_FRAMES 882
+#define VIDEO_WIDTH 640
+#define VIDEO_HEIGHT 480
+#define VIDEO_VIEWPORT_WIDTH 800
+#define VIDEO_VIEWPORT_HEIGHT 300
 
 struct libretro_ao {
 	struct ao_interface public;
@@ -38,12 +46,31 @@ struct libretro_ao {
 };
 
 static uint32_t frame[640 * 480];
+static uint32_t render_buffer[VIDEO_VIEWPORT_WIDTH * VIDEO_VIEWPORT_HEIGHT];
 static int16_t audio_frame[AUDIO_FRAME_FRAMES * AUDIO_CHANNELS];
 static bool initialized;
 
 static void *libretro_ao_new(void *cfg);
 static void libretro_ao_free(void *sptr);
 static void *libretro_ao_write_buffer(void *sptr, void *buffer);
+static void *libretro_ui_new(void *cfg);
+static void libretro_ui_free(void *sptr);
+static void libretro_vo_free(void *sptr);
+static void libretro_video_set_viewport(void *sptr, int width, int height);
+static void libretro_video_draw(void *sptr);
+
+static struct ui_module libretro_ui_module = {
+	.common = {
+		.name = "libretro",
+		.description = "Libretro video output",
+		.new = libretro_ui_new,
+	},
+};
+
+static struct ui_module * const libretro_ui_module_list[] = {
+	&libretro_ui_module,
+	NULL,
+};
 
 static struct module libretro_ao_module = {
 	.name = "libretro",
@@ -55,6 +82,79 @@ static struct module * const libretro_ao_module_list[] = {
 	&libretro_ao_module,
 	NULL,
 };
+
+static void *libretro_ui_new(void *cfg) {
+	(void)cfg;
+	struct ui_interface *ui = calloc(1, sizeof(*ui));
+	if (!ui)
+		return NULL;
+	struct vo_interface *vo = vo_interface_new(sizeof(*vo));
+	if (!vo) {
+		free(ui);
+		return NULL;
+	}
+	vo_interface_init(vo);
+	struct vo_render *renderer = vo_render_new(VO_RENDER_FMT_ARGB8);
+	if (!renderer) {
+		vo_free(vo);
+		free(ui);
+		return NULL;
+	}
+	vo_set_renderer(vo, renderer);
+	vo_render_set_buffer(renderer, render_buffer);
+	renderer->buffer_pitch = VIDEO_VIEWPORT_WIDTH;
+	vo->free = DELEGATE_AS0(void, libretro_vo_free, vo);
+	vo->set_viewport = DELEGATE_AS2(void, int, int, libretro_video_set_viewport, renderer);
+	vo->draw = DELEGATE_AS0(void, libretro_video_draw, renderer);
+	ui->vo_interface = vo;
+	ui->free = DELEGATE_AS0(void, libretro_ui_free, ui);
+	return ui;
+}
+
+static void libretro_ui_free(void *sptr) {
+	free(sptr);
+}
+
+static void libretro_vo_free(void *sptr) {
+	struct vo_interface *vo = sptr;
+	messenger_client_unregister(vo->msgr_client_id);
+	vo_render_free(vo->renderer);
+	free(vo);
+}
+
+static void libretro_video_set_viewport(void *sptr, int width, int height) {
+	struct vo_render *renderer = sptr;
+	if (width < 16)
+		width = 16;
+	if (width > VIDEO_VIEWPORT_WIDTH)
+		width = VIDEO_VIEWPORT_WIDTH;
+	if (height < 6)
+		height = 6;
+	if (height > VIDEO_VIEWPORT_HEIGHT)
+		height = VIDEO_VIEWPORT_HEIGHT;
+	vo_render_set_viewport(renderer, width, height);
+}
+
+static void libretro_video_draw(void *sptr) {
+	struct vo_render *renderer = sptr;
+	memset(frame, 0, sizeof(frame));
+	int source_width = renderer->viewport.w;
+	int source_height = renderer->viewport.h;
+	if (source_width < 1 || source_height < 1)
+		return;
+	for (unsigned y = 0; y < VIDEO_HEIGHT; ++y) {
+		int source_y = renderer->viewport.y + (int)(y * source_height / VIDEO_HEIGHT);
+		if (source_y < 0 || source_y >= VIDEO_VIEWPORT_HEIGHT)
+			continue;
+		for (unsigned x = 0; x < VIDEO_WIDTH; ++x) {
+			int source_x = renderer->viewport.x + (int)(x * source_width / VIDEO_WIDTH);
+			if (source_x >= 0 && source_x < VIDEO_VIEWPORT_WIDTH) {
+				frame[y * VIDEO_WIDTH + x] =
+					render_buffer[source_y * VIDEO_VIEWPORT_WIDTH + source_x];
+			}
+		}
+	}
+}
 
 static void *libretro_ao_new(void *cfg) {
 	(void)cfg;
@@ -129,6 +229,7 @@ void retro_set_controller_port_device(unsigned port, unsigned device) {
 }
 
 void retro_init(void) {
+	ui_module_list = libretro_ui_module_list;
 	if (environ_cb) {
 		struct retro_pixel_format format = RETRO_PIXEL_FORMAT_XRGB8888;
 		(void)environ_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format);
@@ -173,6 +274,7 @@ bool retro_load_game(const struct retro_game_info *game) {
 		retro_deinit();
 	if (!game || !game->path)
 		return false;
+	ui_module_list = libretro_ui_module_list;
 
 	const char *system_dir = NULL;
 	if (environ_cb)
@@ -183,7 +285,7 @@ bool retro_load_game(const struct retro_game_info *game) {
 	argv[argc++] = "xroar-libretro";
 	argv[argc++] = "-no-c";
 	argv[argc++] = "-ui";
-	argv[argc++] = "null";
+	argv[argc++] = "libretro";
 	argv[argc++] = "-ao";
 	argv[argc++] = "libretro";
 	if (system_dir && *system_dir) {
