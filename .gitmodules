@@ -1,0 +1,3 @@
+[submodule "xroar"]
+	path = xroar
+	url = https://www.6809.org.uk/git/xroar.git
