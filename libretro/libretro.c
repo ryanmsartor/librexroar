@@ -54,8 +54,8 @@ unsigned retro_api_version(void) { return RETRO_API_VERSION; }
 void retro_get_system_info(struct retro_system_info *info) {
 	*info = (struct retro_system_info){
 		.library_name = "XRoar",
-		.library_version = "0.28",
-		.valid_extensions = "cas|wav|vdk|dsk|dmk|bin|rom|sna",
+		.library_version = "1.14.0.dev (LR v0.1.0)",
+		.valid_extensions = "cas|wav|vdk|dsk|os9|dmk|bin|dgn|cco|hex|s19|k7|sn|ram|rom|ccc|bas|asc|vhd|ide|img",
 		.need_fullpath = true,
 		.block_extract = false,
 	};
@@ -80,11 +80,25 @@ bool retro_load_game(const struct retro_game_info *game) {
 	if (!game || !game->path)
 		return false;
 
-	char *argv[] = {
-		"xroar-libretro", "-no-c", "-ui", "null", "-ao", "null",
-		(char *)game->path, NULL
-	};
-	struct ui_interface *ui = xroar_init(7, argv);
+	const char *system_dir = NULL;
+	if (environ_cb)
+		(void)environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &system_dir);
+
+	char *argv[10];
+	int argc = 0;
+	argv[argc++] = "xroar-libretro";
+	argv[argc++] = "-no-c";
+	argv[argc++] = "-ui";
+	argv[argc++] = "null";
+	argv[argc++] = "-ao";
+	argv[argc++] = "null";
+	if (system_dir && *system_dir) {
+		argv[argc++] = "-rompath";
+		argv[argc++] = (char *)system_dir;
+	}
+	argv[argc++] = (char *)game->path;
+	argv[argc] = NULL;
+	struct ui_interface *ui = xroar_init(argc, argv);
 	if (!ui)
 		return false;
 	xroar_init_finish();
