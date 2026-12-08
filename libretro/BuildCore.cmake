@@ -11,6 +11,18 @@ execute_process(
 if(NOT BUILD_RESULT EQUAL 0)
 	message(FATAL_ERROR "Building XRoar's portable support library failed")
 endif()
+# XRoar ships the generated BSDOS ROM and C source, but its VPATH make rule
+# otherwise tries to rebuild the ROM with the optional asm6809 tool.  Seed the
+# build tree with those checked-in generated files so the core build needs no
+# assembler.
+file(COPY
+	"${XROAR_SOURCE_DIR}/src/bsdos/bsdos.rom"
+	"${XROAR_SOURCE_DIR}/src/bsdos/bsdos.c"
+	DESTINATION "${XROAR_BUILD_DIR}/src/bsdos")
+file(TOUCH
+	"${XROAR_BUILD_DIR}/src/bsdos/bsdos.rom"
+	"${XROAR_BUILD_DIR}/src/bsdos/bsdos.c")
+
 execute_process(
 	COMMAND "${MAKE_EXECUTABLE}" -C "${XROAR_BUILD_DIR}/src" xroar -j
 	RESULT_VARIABLE BUILD_RESULT)
@@ -46,6 +58,7 @@ execute_process(
 	COMMAND "${C_COMPILER}" -fPIC -std=gnu11 -DHAVE_CONFIG_H
 		-I "${LIBRETRO_INCLUDE_DIR}"
 		-I "${XROAR_SOURCE_DIR}" -I "${XROAR_SOURCE_DIR}/src"
+		-I "${XROAR_SOURCE_DIR}/portalib"
 		-I "${XROAR_BUILD_DIR}"
 		-c "${LIBRETRO_SOURCE}" -o "${ADAPTER_OBJECT}"
 	RESULT_VARIABLE ADAPTER_RESULT)

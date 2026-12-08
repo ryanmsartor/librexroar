@@ -14,17 +14,18 @@
 
 #include <libretro.h>
 
-#include "xroar/src/ao.h"
-#include "xroar/src/events.h"
-#include "xroar/src/messenger.h"
-#include "xroar/src/module.h"
-#include "xroar/src/joystick.h"
-#include "xroar/src/keyboard.h"
-#include "xroar/src/sound.h"
-#include "xroar/src/ui.h"
-#include "xroar/src/vo.h"
-#include "xroar/src/vo_render.h"
-#include "xroar/src/xroar.h"
+#include "src/ao.h"
+#include "src/events.h"
+#include "src/messenger.h"
+#include "src/module.h"
+#include "src/joystick.h"
+#include "src/keyboard.h"
+#include "src/sound.h"
+#include "src/snapshot.h"
+#include "src/ui.h"
+#include "src/vo.h"
+#include "src/vo_render.h"
+#include "src/xroar.h"
 
 static retro_video_refresh_t video_cb;
 static retro_audio_sample_t audio_cb;
@@ -162,7 +163,7 @@ static struct joystick_submodule libretro_joystick_submodule = {
 	.configure_axis = libretro_joystick_configure_axis,
 	.configure_button = libretro_joystick_configure_button,
 };
-static struct joystick_submodule * const libretro_joystick_submodule_list[] = {
+static struct joystick_submodule *libretro_joystick_submodule_list[] = {
 	&libretro_joystick_submodule,
 	NULL,
 };
@@ -708,7 +709,7 @@ void retro_set_controller_port_device(unsigned port, unsigned device) {
 void retro_init(void) {
 	ui_module_list = libretro_ui_module_list;
 	if (environ_cb) {
-		struct retro_pixel_format format = RETRO_PIXEL_FORMAT_XRGB8888;
+		enum retro_pixel_format format = RETRO_PIXEL_FORMAT_XRGB8888;
 		(void)environ_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format);
 		struct retro_keyboard_callback keyboard_callback = {
 			.callback = libretro_keyboard_event,
