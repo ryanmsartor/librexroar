@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <errno.h>
 
 #include <libretro.h>
 
@@ -22,6 +23,7 @@
 #include "src/module.h"
 #include "src/joystick.h"
 #include "src/keyboard.h"
+#include "src/machine.h"
 #include "src/rom.h"
 #include "src/sound.h"
 #include "src/snapshot.h"
@@ -37,12 +39,257 @@ static retro_input_poll_t input_poll_cb;
 static retro_input_state_t input_state_cb;
 static retro_environment_t environ_cb;
 
-static const struct retro_variable core_options[] = {
-	{ "xroar_machine",
-	  "Machine; Auto|Dragon 32|Dragon 64|CoCo (PAL)|CoCo (NTSC)|CoCo 2B (PAL)|CoCo 2B (NTSC)|CoCo 3 (NTSC)|CoCo 3 (PAL)|MC-10" },
-	{ "xroar_paddle_controls", "Paddle Controls; Off|On" },
-	{ "xroar_paddle_speed", "Paddle Speed; Normal|Slow|Fast" },
+#define CORE_OPTION_COUNT 10
+#define TUNING_VALUE_COUNT 21
+#define HUE_VALUE_COUNT 72
+#define LEGACY_OPTION_BUFFER_SIZE 1024
+
+static struct retro_core_option_v2_category core_option_categories[] = {
+	{ "tv_picture", "TV & Picture", "Configure XRoar's video signal and image." },
+	{ NULL, NULL, NULL },
+};
+
+static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
+	{
+		.key = "xroar_machine",
+		.desc = "Machine",
+		.info = "Auto selects a machine from recognized ROM metadata.",
+		.default_value = "Auto",
+	},
+	{
+		.key = "xroar_paddle_controls",
+		.desc = "Paddle Controls",
+		.info = "Use incremental D-pad and analog-stick paddle controls.",
+		.default_value = "Off",
+	},
+	{
+		.key = "xroar_paddle_speed",
+		.desc = "Paddle Speed",
+		.info = "Sets the maximum paddle nudge speed.",
+		.default_value = "Normal",
+	},
+	{
+		.key = "xroar_tv_input",
+		.desc = "TV Input",
+		.desc_categorized = "TV Input",
+		.info = "Auto uses the selected machine's default. RGB is only supported by CoCo 3.",
+		.category_key = "tv_picture",
+		.default_value = "Auto",
+	},
+	{
+		.key = "xroar_composite_renderer",
+		.desc = "Composite Renderer",
+		.desc_categorized = "Composite Renderer",
+		.info = "Selects how composite video is decoded; it does not affect RGB or S-Video.",
+		.category_key = "tv_picture",
+		.default_value = "Default (5-bit)",
+	},
+	{
+		.key = "xroar_picture_area",
+		.desc = "Picture Area",
+		.desc_categorized = "Picture Area",
+		.info = "Selects the visible picture crop. Auto uses the machine's default.",
+		.category_key = "tv_picture",
+		.default_value = "Auto",
+	},
+	{
+		.key = "xroar_brightness",
+		.desc = "Brightness",
+		.desc_categorized = "Brightness",
+		.info = "Adjusts picture brightness.",
+		.category_key = "tv_picture",
+		.default_value = "50",
+	},
+	{
+		.key = "xroar_contrast",
+		.desc = "Contrast",
+		.desc_categorized = "Contrast",
+		.info = "Adjusts picture contrast.",
+		.category_key = "tv_picture",
+		.default_value = "50",
+	},
+	{
+		.key = "xroar_saturation",
+		.desc = "Saturation",
+		.desc_categorized = "Saturation",
+		.info = "Adjusts colour saturation; most visible with composite video.",
+		.category_key = "tv_picture",
+		.default_value = "50",
+	},
+	{
+		.key = "xroar_hue",
+		.desc = "Hue",
+		.desc_categorized = "Hue",
+		.info = "Adjusts composite colour phase in 5-degree steps.",
+		.category_key = "tv_picture",
+		.default_value = "0",
+	},
+	{ 0 },
+};
+
+static struct retro_core_options_v2 core_options_v2 = {
+	.categories = core_option_categories,
+	.definitions = core_options_v2_definitions,
+};
+static struct retro_core_option_definition core_options_v1[CORE_OPTION_COUNT + 1];
+static struct retro_variable core_options_legacy[CORE_OPTION_COUNT + 1];
+static char core_option_legacy_values[CORE_OPTION_COUNT][LEGACY_OPTION_BUFFER_SIZE];
+static bool core_options_initialized;
+static bool core_options_legacy_valid = true;
+
+static const struct retro_core_option_value machine_option_values[] = {
+	{ "Auto", NULL },
+	{ "Dragon 32", NULL },
+	{ "Dragon 64", NULL },
+	{ "CoCo (PAL)", NULL },
+	{ "CoCo (NTSC)", NULL },
+	{ "CoCo 2B (PAL)", NULL },
+	{ "CoCo 2B (NTSC)", NULL },
+	{ "CoCo 3 (NTSC)", NULL },
+	{ "CoCo 3 (PAL)", NULL },
+	{ "MC-10", NULL },
 	{ NULL, NULL },
+};
+static const struct retro_core_option_value paddle_controls_option_values[] = {
+	{ "Off", NULL }, { "On", NULL }, { NULL, NULL },
+};
+static const struct retro_core_option_value paddle_speed_option_values[] = {
+	{ "Normal", NULL }, { "Slow", NULL }, { "Fast", NULL }, { NULL, NULL },
+};
+static const struct retro_core_option_value tv_input_option_values[] = {
+	{ "Auto", NULL },
+	{ "S-Video / no cross-colour", NULL },
+	{ "Composite (blue-red)", NULL },
+	{ "Composite (red-blue)", NULL },
+	{ "RGB (CoCo 3 only)", NULL },
+	{ NULL, NULL },
+};
+static const struct retro_core_option_value composite_renderer_option_values[] = {
+	{ "Default (5-bit)", NULL },
+	{ "None", NULL },
+	{ "Simple", NULL },
+	{ "Partial NTSC", NULL },
+	{ "Simulated", NULL },
+	{ NULL, NULL },
+};
+static const struct retro_core_option_value picture_area_option_values[] = {
+	{ "Auto", NULL },
+	{ "Zoomed (512x384)", NULL },
+	{ "Title (640x480)", NULL },
+	{ "Action (720x540)", NULL },
+	{ "Underscan (736x552)", NULL },
+	{ NULL, NULL },
+};
+static struct retro_core_option_value tuning_option_values[TUNING_VALUE_COUNT + 1];
+static struct retro_core_option_value hue_option_values[HUE_VALUE_COUNT + 1];
+static char tuning_option_strings[TUNING_VALUE_COUNT][4];
+static char hue_option_strings[HUE_VALUE_COUNT][6];
+
+static const char *legacy_option_value(const char *value) {
+	return value ? value : "";
+}
+
+static bool append_legacy_option_value(char *buffer, size_t capacity, size_t *used,
+				       const char *value) {
+	int written = snprintf(buffer + *used, capacity - *used, "%s%s",
+			       *used ? "|" : "", legacy_option_value(value));
+	if (written < 0 || (size_t)written >= capacity - *used)
+		return false;
+	*used += (size_t)written;
+	return true;
+}
+
+static bool build_legacy_option(unsigned index) {
+	const struct retro_core_option_v2_definition *definition =
+		&core_options_v2_definitions[index];
+	char *buffer = core_option_legacy_values[index];
+	int written = snprintf(buffer, LEGACY_OPTION_BUFFER_SIZE, "%s; ", definition->desc);
+	if (written < 0 || (size_t)written >= LEGACY_OPTION_BUFFER_SIZE)
+		return false;
+	size_t used = (size_t)written;
+	if (!append_legacy_option_value(buffer, LEGACY_OPTION_BUFFER_SIZE, &used,
+					definition->default_value))
+		return false;
+	for (unsigned i = 0; i < RETRO_NUM_CORE_OPTION_VALUES_MAX; ++i) {
+		const char *value = definition->values[i].value;
+		if (!value)
+			break;
+		if (strcmp(value, definition->default_value) != 0 &&
+		    !append_legacy_option_value(buffer, LEGACY_OPTION_BUFFER_SIZE, &used, value))
+			return false;
+	}
+	core_options_legacy[index] = (struct retro_variable){
+		.key = (char *)definition->key,
+		.value = buffer,
+	};
+	return true;
+}
+
+static void copy_option_values(struct retro_core_option_value *destination,
+			       const struct retro_core_option_value *source) {
+	for (unsigned i = 0; i < RETRO_NUM_CORE_OPTION_VALUES_MAX && source[i].value; ++i)
+		destination[i] = source[i];
+}
+
+static void initialize_core_options(void) {
+	if (core_options_initialized)
+		return;
+
+	for (unsigned i = 0; i < TUNING_VALUE_COUNT; ++i) {
+		snprintf(tuning_option_strings[i], sizeof(tuning_option_strings[i]), "%u", i * 5);
+		tuning_option_values[i] = (struct retro_core_option_value){
+			.value = tuning_option_strings[i],
+		};
+	}
+	for (unsigned i = 0; i < HUE_VALUE_COUNT; ++i) {
+		int value = -175 + (int)i * 5;
+		snprintf(hue_option_strings[i], sizeof(hue_option_strings[i]), "%d", value);
+		hue_option_values[i] = (struct retro_core_option_value){
+			.value = hue_option_strings[i],
+		};
+	}
+
+	const struct retro_core_option_value *option_values[CORE_OPTION_COUNT] = {
+		machine_option_values,
+		paddle_controls_option_values,
+		paddle_speed_option_values,
+		tv_input_option_values,
+		composite_renderer_option_values,
+		picture_area_option_values,
+		tuning_option_values,
+		tuning_option_values,
+		tuning_option_values,
+		hue_option_values,
+	};
+	for (unsigned i = 0; i < CORE_OPTION_COUNT; ++i) {
+		struct retro_core_option_v2_definition *v2 = &core_options_v2_definitions[i];
+		copy_option_values(v2->values, option_values[i]);
+		core_options_v1[i] = (struct retro_core_option_definition){
+			.key = v2->key,
+			.desc = v2->desc,
+			.info = v2->info,
+			.default_value = v2->default_value,
+		};
+		copy_option_values(core_options_v1[i].values, option_values[i]);
+		if (!build_legacy_option(i))
+			core_options_legacy_valid = false;
+	}
+	core_options_initialized = true;
+}
+
+static void register_core_options(void) {
+	initialize_core_options();
+	if (!environ_cb)
+		return;
+	if (environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2, &core_options_v2))
+		return;
+	if (environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS, core_options_v1))
+		return;
+	if (!core_options_legacy_valid) {
+		fprintf(stderr, "[xroar-libretro] Unable to construct legacy core options.\n");
+		return;
+	}
+	(void)environ_cb(RETRO_ENVIRONMENT_SET_VARIABLES, core_options_legacy);
 };
 
 struct libretro_key_state {
@@ -53,6 +300,17 @@ static struct libretro_key_state keyboard_key_state[512];
 static bool paddle_controls_enabled;
 static int32_t paddle_control_position;
 static int32_t paddle_control_speed = 1024;
+static bool video_options_initialized;
+static bool tv_input_initialized;
+static bool unsupported_rgb_warning;
+static int default_tv_input;
+static int applied_tv_input;
+static int applied_composite_renderer;
+static int applied_picture_area;
+static int applied_brightness;
+static int applied_contrast;
+static int applied_saturation;
+static int applied_hue;
 static bool joypad_key_pressed[5];
 static const unsigned joypad_key_button[5] = {
 	RETRO_DEVICE_ID_JOYPAD_X,
@@ -169,6 +427,7 @@ static void libretro_video_draw(void *sptr);
 static void libretro_video_update_geometry(void);
 static int libretro_joystick_read(void *sptr);
 static void libretro_read_paddle_options(void);
+static void libretro_apply_video_options(void);
 static void libretro_update_paddle_controls(void);
 static void libretro_joystick_control_free(void *sptr);
 static struct joystick_control *libretro_joystick_configure_axis(char *spec, unsigned axis);
@@ -748,8 +1007,7 @@ static struct libretro_ao *active_audio;
 
 void retro_set_environment(retro_environment_t cb) {
 	environ_cb = cb;
-	if (environ_cb)
-		(void)environ_cb(RETRO_ENVIRONMENT_SET_VARIABLES, (void *)core_options);
+	register_core_options();
 }
 void retro_set_video_refresh(retro_video_refresh_t cb) { video_cb = cb; }
 void retro_set_audio_sample(retro_audio_sample_t cb) { audio_cb = cb; }
@@ -781,6 +1039,9 @@ void retro_deinit(void) {
 		xroar_shutdown();
 		initialized = false;
 		active_audio = NULL;
+		video_options_initialized = false;
+		tv_input_initialized = false;
+		unsupported_rgb_warning = false;
 		onscreen_keyboard_visible = false;
 		onscreen_keyboard_select_was_pressed = false;
 		onscreen_keyboard_a_was_pressed = false;
@@ -860,6 +1121,145 @@ static void libretro_read_paddle_options(void) {
 		else if (strcmp(option.value, "Fast") == 0)
 			paddle_control_speed = 2048;
 	}
+}
+
+static const char *libretro_get_option(const char *key) {
+	struct retro_variable option = { .key = key };
+	if (!environ_cb ||
+	    !environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &option) ||
+	    !option.value)
+		return NULL;
+	return option.value;
+}
+
+static int libretro_numeric_option(const char *key, int default_value, int minimum,
+				   int maximum) {
+	const char *value = libretro_get_option(key);
+	if (!value)
+		return default_value;
+	char *end = NULL;
+	errno = 0;
+	long parsed = strtol(value, &end, 10);
+	if (errno == ERANGE || end == value || *end != '\0' ||
+	    parsed < minimum || parsed > maximum || parsed % 5 != 0) {
+		fprintf(stderr, "[xroar-libretro] Invalid value '%s' for %s; using %d.\n",
+			value, key, default_value);
+		return default_value;
+	}
+	return (int)parsed;
+}
+
+static int libretro_composite_renderer_option(void) {
+	const char *value = libretro_get_option("xroar_composite_renderer");
+	if (!value || strcmp(value, "Default (5-bit)") == 0)
+		return VO_CMP_CCR_5BIT;
+	if (strcmp(value, "None") == 0)
+		return VO_CMP_CCR_PALETTE;
+	if (strcmp(value, "Simple") == 0)
+		return VO_CMP_CCR_2BIT;
+	if (strcmp(value, "Partial NTSC") == 0)
+		return VO_CMP_CCR_PARTIAL;
+	if (strcmp(value, "Simulated") == 0)
+		return VO_CMP_CCR_SIMULATED;
+	fprintf(stderr,
+		"[xroar-libretro] Unknown composite renderer '%s'; using Default (5-bit).\n",
+		value);
+	return VO_CMP_CCR_5BIT;
+}
+
+static int libretro_picture_area_option(void) {
+	const char *value = libretro_get_option("xroar_picture_area");
+	if (!value || strcmp(value, "Auto") == 0)
+		return UI_AUTO;
+	if (strcmp(value, "Zoomed (512x384)") == 0)
+		return VO_PICTURE_ZOOMED;
+	if (strcmp(value, "Title (640x480)") == 0)
+		return VO_PICTURE_TITLE;
+	if (strcmp(value, "Action (720x540)") == 0)
+		return VO_PICTURE_ACTION;
+	if (strcmp(value, "Underscan (736x552)") == 0)
+		return VO_PICTURE_UNDERSCAN;
+	fprintf(stderr, "[xroar-libretro] Unknown picture area '%s'; using Auto.\n", value);
+	return UI_AUTO;
+}
+
+static bool libretro_is_coco3(void) {
+	return xroar.machine_config && xroar.machine_config->architecture &&
+		strcmp(xroar.machine_config->architecture, "coco3") == 0;
+}
+
+static void libretro_apply_video_options(void) {
+	if (!initialized && !xroar.machine_config)
+		return;
+
+	int tv_input = default_tv_input;
+	const char *tv_input_option = libretro_get_option("xroar_tv_input");
+	if (tv_input_option && strcmp(tv_input_option, "Auto") != 0) {
+		if (strcmp(tv_input_option, "S-Video / no cross-colour") == 0)
+			tv_input = TV_INPUT_SVIDEO;
+		else if (strcmp(tv_input_option, "Composite (blue-red)") == 0)
+			tv_input = TV_INPUT_CMP_KBRW;
+		else if (strcmp(tv_input_option, "Composite (red-blue)") == 0)
+			tv_input = TV_INPUT_CMP_KRBW;
+		else if (strcmp(tv_input_option, "RGB (CoCo 3 only)") == 0)
+			tv_input = TV_INPUT_RGB;
+		else
+			fprintf(stderr, "[xroar-libretro] Unknown TV input '%s'; using Auto.\n",
+				tv_input_option);
+	}
+	if (tv_input == TV_INPUT_RGB && !libretro_is_coco3()) {
+		if (!unsupported_rgb_warning) {
+			fprintf(stderr,
+				"[xroar-libretro] RGB TV input is only supported by CoCo 3; using Auto.\n");
+			unsupported_rgb_warning = true;
+		}
+		tv_input = default_tv_input;
+	} else {
+		unsupported_rgb_warning = false;
+	}
+	if (!tv_input_initialized || tv_input != applied_tv_input) {
+		ui_update_state(-1, ui_tag_tv_input, tv_input, NULL);
+		applied_tv_input = tv_input;
+		tv_input_initialized = true;
+	}
+
+	int composite_renderer = libretro_composite_renderer_option();
+	if (!video_options_initialized ||
+	    composite_renderer != applied_composite_renderer) {
+		ui_update_state(-1, ui_tag_ccr, composite_renderer, NULL);
+		applied_composite_renderer = composite_renderer;
+	}
+
+	int picture_area = libretro_picture_area_option();
+	if (!video_options_initialized || picture_area != applied_picture_area) {
+		ui_update_state(-1, ui_tag_picture, picture_area, NULL);
+		applied_picture_area = picture_area;
+	}
+
+	int brightness = libretro_numeric_option("xroar_brightness", 50, 0, 100);
+	if (!video_options_initialized || brightness != applied_brightness) {
+		ui_update_state(-1, ui_tag_brightness, brightness, NULL);
+		applied_brightness = brightness;
+	}
+
+	int contrast = libretro_numeric_option("xroar_contrast", 50, 0, 100);
+	if (!video_options_initialized || contrast != applied_contrast) {
+		ui_update_state(-1, ui_tag_contrast, contrast, NULL);
+		applied_contrast = contrast;
+	}
+
+	int saturation = libretro_numeric_option("xroar_saturation", 50, 0, 100);
+	if (!video_options_initialized || saturation != applied_saturation) {
+		ui_update_state(-1, ui_tag_saturation, saturation, NULL);
+		applied_saturation = saturation;
+	}
+
+	int hue = libretro_numeric_option("xroar_hue", 0, -175, 180);
+	if (!video_options_initialized || hue != applied_hue) {
+		ui_update_state(-1, ui_tag_hue, hue, NULL);
+		applied_hue = hue;
+	}
+	video_options_initialized = true;
 }
 
 static bool libretro_detect_machine(const char *path, char *machine, size_t machine_size) {
@@ -963,6 +1363,13 @@ bool retro_load_game(const struct retro_game_info *game) {
 	if (!ui)
 		return false;
 	xroar_init_finish();
+	default_tv_input = xroar.machine_config ? xroar.machine_config->tv_input :
+		TV_INPUT_SVIDEO;
+	applied_tv_input = default_tv_input;
+	tv_input_initialized = true;
+	video_options_initialized = false;
+	unsupported_rgb_warning = false;
+	libretro_apply_video_options();
 	active_audio = (struct libretro_ao *)xroar.ao_interface;
 	initialized = true;
 	return true;
@@ -985,8 +1392,10 @@ void retro_run(void) {
 		input_poll_cb();
 	bool updated = false;
 	if (environ_cb &&
-	    environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &updated) && updated)
+	    environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &updated) && updated) {
 		libretro_read_paddle_options();
+		libretro_apply_video_options();
+	}
 	libretro_update_joypad_keys();
 	libretro_update_paddle_controls();
 	xroar_run(EVENT_MS(20));

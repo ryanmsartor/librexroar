@@ -18,8 +18,16 @@ Left/Right nudges at the selected speed, while left-stick X applies a speed
 proportional to its deflection. The speed choices are Slow (the previous Normal
 rate), Normal (the previous Fast rate), and a faster Fast rate. Bind keyboard
 keys to Joypad Left/Right in RetroArch's Port 1 Controls to nudge with a
-keyboard. Paddle Controls can be toggled while running. Press Select to open or
-close the core's on-screen keyboard;
+keyboard. Paddle Controls can be toggled while running.
+
+The **TV & Picture** core-option category controls XRoar's video signal and
+rendering. TV Input defaults to Auto, preserving the selected machine's signal;
+RGB is supported only by the CoCo 3. Composite Renderer selects the composite
+decoder, Picture Area selects the visible crop, and Brightness, Contrast,
+Saturation, and Hue adjust the rendered image. Numeric controls use 5-point
+steps and can be changed while running. Frontends without categorized core
+options show these settings in the regular core-options list. Press Select to
+open or close the core's on-screen keyboard;
 use the D-pad to choose a key, A to type it, and B to close the overlay. With
 the overlay closed, X/Y/L/R/Start map to Space/Enter/Backspace/Shift/Break.
 Save states are supported through
