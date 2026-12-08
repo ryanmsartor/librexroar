@@ -12,8 +12,14 @@ emulated keyboard. The Machine core option defaults to Auto, which uses XRoar's
 ROM metadata to select the required machine for recognized ROM cartridges.
 Unrecognized images fall back to XRoar's first working profile based on
 available system ROMs. Select a specific machine to override automatic
-selection; changing the option takes effect when content is next loaded. Press
-Select to open or close the core's on-screen keyboard;
+selection; changing the option takes effect when content is next loaded. Paddle
+Controls switches horizontal joystick input to incremental control: D-pad
+Left/Right nudges at the selected speed, while left-stick X applies a speed
+proportional to its deflection. The speed choices are Slow (the previous Normal
+rate), Normal (the previous Fast rate), and a faster Fast rate. Bind keyboard
+keys to Joypad Left/Right in RetroArch's Port 1 Controls to nudge with a
+keyboard. Paddle Controls can be toggled while running. Press Select to open or
+close the core's on-screen keyboard;
 use the D-pad to choose a key, A to type it, and B to close the overlay. With
 the overlay closed, X/Y/L/R/Start map to Space/Enter/Backspace/Shift/Break.
 Save states are supported through

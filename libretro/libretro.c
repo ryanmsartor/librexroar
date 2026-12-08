@@ -40,6 +40,8 @@ static retro_environment_t environ_cb;
 static const struct retro_variable core_options[] = {
 	{ "xroar_machine",
 	  "Machine; Auto|Dragon 32|Dragon 64|CoCo (PAL)|CoCo (NTSC)|CoCo 2B (PAL)|CoCo 2B (NTSC)|CoCo 3 (NTSC)|CoCo 3 (PAL)|MC-10" },
+	{ "xroar_paddle_controls", "Paddle Controls; Off|On" },
+	{ "xroar_paddle_speed", "Paddle Speed; Normal|Slow|Fast" },
 	{ NULL, NULL },
 };
 
@@ -48,6 +50,9 @@ struct libretro_key_state {
 	uint8_t type;
 };
 static struct libretro_key_state keyboard_key_state[512];
+static bool paddle_controls_enabled;
+static int32_t paddle_control_position;
+static int32_t paddle_control_speed = 1024;
 static bool joypad_key_pressed[5];
 static const unsigned joypad_key_button[5] = {
 	RETRO_DEVICE_ID_JOYPAD_X,
@@ -163,6 +168,8 @@ static void libretro_video_set_viewport(void *sptr, int width, int height);
 static void libretro_video_draw(void *sptr);
 static void libretro_video_update_geometry(void);
 static int libretro_joystick_read(void *sptr);
+static void libretro_read_paddle_options(void);
+static void libretro_update_paddle_controls(void);
 static void libretro_joystick_control_free(void *sptr);
 static struct joystick_control *libretro_joystick_configure_axis(char *spec, unsigned axis);
 static struct joystick_control *libretro_joystick_configure_button(char *spec, unsigned button);
@@ -189,8 +196,8 @@ static struct joystick_module * const libretro_joystick_module_list[] = {
 static const struct retro_input_descriptor input_descriptors[] = {
 	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP, "Joystick 1 Up / OSK Up"),
 	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN, "Joystick 1 Down / OSK Down"),
-	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT, "Joystick 1 Left / OSK Left"),
-	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT, "Joystick 1 Right / OSK Right"),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT, "Joystick 1 Left / Paddle Nudge Left / OSK Left"),
+	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT, "Joystick 1 Right / Paddle Nudge Right / OSK Right"),
 	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A, "Joystick 1 Fire / OSK Type"),
 	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B, "Joystick 1 Fire 2 / OSK Close"),
 	INPUT_DESC(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_X, "Keyboard Space"),
@@ -627,8 +634,43 @@ static int16_t libretro_joystick_axis_state(unsigned port, unsigned axis) {
 	return value;
 }
 
+static void libretro_update_paddle_controls(void) {
+	if (!paddle_controls_enabled || !input_state_cb ||
+	    controller_device[0] == RETRO_DEVICE_NONE ||
+	    onscreen_keyboard_visible || onscreen_keyboard_suppress_joystick)
+		return;
+	bool left = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0,
+				   RETRO_DEVICE_ID_JOYPAD_LEFT) != 0;
+	bool right = input_state_cb(0, RETRO_DEVICE_JOYPAD, 0,
+				    RETRO_DEVICE_ID_JOYPAD_RIGHT) != 0;
+	int16_t analog_x = input_state_cb(0, RETRO_DEVICE_ANALOG,
+					  RETRO_DEVICE_INDEX_ANALOG_LEFT,
+					  RETRO_DEVICE_ID_ANALOG_X);
+	int32_t magnitude = analog_x < 0 ? -(int32_t)analog_x : analog_x;
+	int32_t delta;
+	if (magnitude > 8192) {
+		int32_t analog_speed = (magnitude - 8192) * paddle_control_speed /
+			(32768 - 8192);
+		delta = analog_x < 0 ? -analog_speed : analog_speed;
+	} else {
+		int32_t direction = (int32_t)right - (int32_t)left;
+		delta = direction * paddle_control_speed;
+	}
+	paddle_control_position += delta;
+	if (paddle_control_position > INT16_MAX)
+		paddle_control_position = INT16_MAX;
+	else if (paddle_control_position < INT16_MIN)
+		paddle_control_position = INT16_MIN;
+}
+
 static int libretro_joystick_read(void *sptr) {
 	struct libretro_joystick_control *control = sptr;
+	if (paddle_controls_enabled && control->port == 0 && !control->button &&
+	    control->control == 0) {
+		if (onscreen_keyboard_visible || onscreen_keyboard_suppress_joystick)
+			return 32768;
+		return paddle_control_position + 32768;
+	}
 	if (!input_state_cb || controller_device[control->port] == RETRO_DEVICE_NONE ||
 	    (control->port == 0 && (onscreen_keyboard_visible || onscreen_keyboard_suppress_joystick)))
 		return control->button ? 0 : 32768;
@@ -801,6 +843,25 @@ static const char *libretro_selected_machine(void) {
 	return NULL;
 }
 
+static void libretro_read_paddle_options(void) {
+	struct retro_variable option = { .key = "xroar_paddle_controls" };
+	paddle_controls_enabled =
+		environ_cb &&
+		environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &option) &&
+		option.value && strcmp(option.value, "On") == 0;
+
+	option = (struct retro_variable){ .key = "xroar_paddle_speed" };
+	paddle_control_speed = 1024;
+	if (environ_cb &&
+	    environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE, &option) &&
+	    option.value) {
+		if (strcmp(option.value, "Slow") == 0)
+			paddle_control_speed = 512;
+		else if (strcmp(option.value, "Fast") == 0)
+			paddle_control_speed = 2048;
+	}
+}
+
 static bool libretro_detect_machine(const char *path, char *machine, size_t machine_size) {
 	FILE *file = fopen(path, "rb");
 	if (!file)
@@ -843,6 +904,8 @@ bool retro_load_game(const struct retro_game_info *game) {
 		return false;
 	ui_module_list = libretro_ui_module_list;
 	const char *machine = libretro_selected_machine();
+	libretro_read_paddle_options();
+	paddle_control_position = 0;
 	char detected_machine[32];
 	if (!machine && libretro_detect_machine(game->path, detected_machine,
 						sizeof(detected_machine)))
@@ -920,7 +983,12 @@ void retro_run(void) {
 		return;
 	if (input_poll_cb)
 		input_poll_cb();
+	bool updated = false;
+	if (environ_cb &&
+	    environ_cb(RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE, &updated) && updated)
+		libretro_read_paddle_options();
 	libretro_update_joypad_keys();
+	libretro_update_paddle_controls();
 	xroar_run(EVENT_MS(20));
 	libretro_video_update_geometry();
 	libretro_osk_draw();
