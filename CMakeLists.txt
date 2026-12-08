@@ -1,0 +1,64 @@
+cmake_minimum_required(VERSION 3.20)
+project(xroar_libretro_core LANGUAGES C)
+
+find_program(AUTORECONF_EXECUTABLE autoreconf REQUIRED)
+find_program(MAKE_EXECUTABLE NAMES gmake make REQUIRED)
+set(LIBRETRO_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libretro" CACHE PATH
+	"Directory containing libretro.h (defaults to the vendored header)")
+if(NOT EXISTS "${LIBRETRO_INCLUDE_DIR}/libretro.h")
+	message(FATAL_ERROR "libretro.h not found in ${LIBRETRO_INCLUDE_DIR}")
+endif()
+
+set(XROAR_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/xroar")
+set(XROAR_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/xroar-build")
+file(MAKE_DIRECTORY "${XROAR_BUILD_DIR}")
+
+# XRoar currently ships an Autotools build. Generate and configure it in the
+# CMake build tree, then reuse its selected source list and generated objects.
+execute_process(
+	COMMAND "${AUTORECONF_EXECUTABLE}" -fi
+	WORKING_DIRECTORY "${XROAR_SOURCE_DIR}"
+	RESULT_VARIABLE AUTORECONF_RESULT)
+if(NOT AUTORECONF_RESULT EQUAL 0)
+	message(FATAL_ERROR "autoreconf failed while preparing the XRoar submodule")
+endif()
+
+execute_process(
+	COMMAND "${CMAKE_COMMAND}" -E env
+		"CC=${CMAKE_C_COMPILER}"
+		"CFLAGS=${CMAKE_C_FLAGS} -fPIC"
+		"no_x=yes"
+		"${XROAR_SOURCE_DIR}/configure"
+		--enable-dragon --enable-coco3 --enable-mc10
+		--without-gtk3 --without-gtk2 --without-gtkgl
+		--without-sdl3 --without-sdl2 --without-opengl --without-cocoa
+		--without-alsa --without-oss --without-pulse --without-coreaudio --without-jack
+		--without-evdev --without-joydev --without-pthreads --without-zlib --without-libpng
+		--disable-gdb-target
+	WORKING_DIRECTORY "${XROAR_BUILD_DIR}"
+	RESULT_VARIABLE XROAR_CONFIGURE_RESULT)
+if(NOT XROAR_CONFIGURE_RESULT EQUAL 0)
+	message(FATAL_ERROR "XRoar configure failed")
+endif()
+
+file(GLOB_RECURSE XROAR_INPUTS CONFIGURE_DEPENDS
+	"${XROAR_SOURCE_DIR}/src/*.c"
+	"${XROAR_SOURCE_DIR}/src/*.h"
+	"${XROAR_SOURCE_DIR}/portalib/*.c"
+	"${XROAR_SOURCE_DIR}/portalib/*.h")
+
+set(LIBRETRO_CORE "${CMAKE_CURRENT_BINARY_DIR}/xroar_libretro${CMAKE_SHARED_MODULE_SUFFIX}")
+add_custom_command(
+	OUTPUT "${LIBRETRO_CORE}"
+	COMMAND "${CMAKE_COMMAND}"
+		-DMAKE_EXECUTABLE="${MAKE_EXECUTABLE}"
+		-DXROAR_SOURCE_DIR="${XROAR_SOURCE_DIR}"
+		-DXROAR_BUILD_DIR="${XROAR_BUILD_DIR}"
+		-DLIBRETRO_SOURCE="${CMAKE_CURRENT_SOURCE_DIR}/libretro/libretro.c"
+		-DLIBRETRO_INCLUDE_DIR="${LIBRETRO_INCLUDE_DIR}"
+		-DOUTPUT_FILE="${LIBRETRO_CORE}"
+		-DC_COMPILER="${CMAKE_C_COMPILER}"
+		-P "${CMAKE_CURRENT_SOURCE_DIR}/libretro/BuildCore.cmake"
+	DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/libretro/libretro.c" ${XROAR_INPUTS}
+	VERBATIM)
+add_custom_target(xroar_libretro ALL DEPENDS "${LIBRETRO_CORE}")
