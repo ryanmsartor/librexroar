@@ -4,8 +4,10 @@
 through XRoar's existing command line parser. It runs XRoar at 50 frames per
 second, outputs each video viewport at its native width with doubled scanlines
 (up to 736×552 XRGB8888), and streams mixed stereo audio at 44.1 kHz. The
-frontend is notified when the video geometry changes. Input mapping and
-save states are not wired up yet.
+frontend is notified when the video geometry changes. Each libretro joypad
+controls the matching XRoar joystick port: the D-pad and left analog stick
+control direction, and A/B control the two fire buttons. Save states are not
+wired up yet.
 
 Build from the repository root with CMake:
 
