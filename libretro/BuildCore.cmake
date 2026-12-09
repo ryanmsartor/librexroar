@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Builds XRoar's configured objects and links the libretro adapter modules.
 foreach(required_var IN ITEMS MAKE_EXECUTABLE XROAR_SOURCE_DIR XROAR_BUILD_DIR
-		LIBRETRO_SOURCES LIBRETRO_INCLUDE_DIR OUTPUT_FILE C_COMPILER)
+		LIBRETRO_SOURCES LIBRETRO_INCLUDE_DIR OUTPUT_FILE C_COMPILER C_COMPILER_FLAGS)
 	if(NOT DEFINED ${required_var})
 		message(FATAL_ERROR "${required_var} was not provided to BuildCore.cmake")
 	endif()
 endforeach()
+
+separate_arguments(C_COMPILER_FLAGS_LIST NATIVE_COMMAND "${C_COMPILER_FLAGS}")
 
 execute_process(
 	COMMAND "${MAKE_EXECUTABLE}" -C "${XROAR_BUILD_DIR}/portalib" -j
@@ -61,6 +63,7 @@ foreach(source IN LISTS LIBRETRO_SOURCES)
 	set(adapter_object "${XROAR_BUILD_DIR}/libretro-${source_name}.o")
 	execute_process(
 		COMMAND "${C_COMPILER}" -fPIC -std=gnu11 -DHAVE_CONFIG_H
+			${C_COMPILER_FLAGS_LIST}
 			-I "${LIBRETRO_INCLUDE_DIR}"
 			-I "${XROAR_SOURCE_DIR}" -I "${XROAR_SOURCE_DIR}/src"
 			-I "${XROAR_SOURCE_DIR}/portalib"

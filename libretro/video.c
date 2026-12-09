@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "libretro_internal.h"
+#include "video_copy.h"
 #include "src/machine.h"
 #include "src/messenger.h"
 #include "src/vo.h"
@@ -116,6 +117,12 @@ static void libretro_video_draw(void *sptr) {
 		return;
 	video_width = source_width;
 	video_height = source_height * 2;
+	if (source_width <= VIDEO_VIEWPORT_WIDTH &&
+	    source_height <= VIDEO_VIEWPORT_HEIGHT) {
+		libretro_video_copy_scanlines(frame, render_buffer,
+					      source_width, source_height);
+		return;
+	}
 	for (int y = 0; y < source_height; ++y) {
 		uint32_t *top = frame + (2 * y) * source_width;
 		uint32_t *bottom = top + source_width;

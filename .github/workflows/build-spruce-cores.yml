@@ -24,6 +24,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test-video-copy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Test doubled video scanlines
+        run: tests/run-video-copy-test.sh
+
   build:
     runs-on: ubuntu-latest
     outputs:
@@ -162,7 +171,7 @@ jobs:
 
   create-prerelease:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
-    needs: build
+    needs: [build, test-video-copy]
     runs-on: ubuntu-latest
     permissions:
       contents: write

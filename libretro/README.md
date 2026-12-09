@@ -41,3 +41,30 @@ and disables desktop UI and host audio backends. It needs Autoconf/Automake and
 a C compiler. The official libretro API header is vendored at
 [`libretro.h`](libretro.h); set `LIBRETRO_INCLUDE_DIR` at configure time to
 use a different copy.
+
+## Profiling and regression tests
+
+On Linux, profile a repeatable frontend session with `perf stat`:
+
+```sh
+tools/profile-libretro.sh -- retroarch \
+  -L build/librexroar_libretro.so /path/to/content.rom
+```
+
+For call stacks, record a session and inspect it with `perf report`:
+
+```sh
+tools/profile-libretro.sh --record /tmp/librexroar-perf.data -- retroarch \
+  -L build/librexroar_libretro.so /path/to/content.rom
+perf report -i /tmp/librexroar-perf.data
+```
+
+Exit the frontend to finish profiling. Compare runs using the same content,
+frontend settings, and duration. `perf` permissions and availability depend on
+the target system.
+
+Run the video scanline-copy regression test with:
+
+```sh
+tests/run-video-copy-test.sh
+```
