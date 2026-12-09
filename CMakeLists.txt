@@ -21,7 +21,8 @@ set(XROAR_PATCHES
 list(APPEND XROAR_PATCHES
 	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-render-mode-hoist.patch"
 	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-common-address-fastpath.patch"
-	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/sam-upper32k-decode.patch")
+	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/sam-upper32k-decode.patch"
+	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/vo-render-overlap-bw-cache.patch")
 set(XROAR_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/xroar-build")
 set(XROAR_CONFIGURE_HOST "" CACHE STRING
 	"Autoconf host triplet when cross-compiling XRoar")
