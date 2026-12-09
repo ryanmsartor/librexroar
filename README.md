@@ -1,4 +1,4 @@
-# librexroar
+# LibreXRoar
 A libretro port of the xroar project
 
 ## Controls
@@ -11,26 +11,39 @@ A libretro port of the xroar project
   to choose a key and A to type it.
 - **Keyboard:** Type directly using your host keyboard.
 
-In Core Options > Controls, assign RetroPad buttons to emulated keyboard keys
-or joystick actions. You can also assign **Toggle on-screen keyboard** to any
-RetroPad button; Select has this action by default. The D-pad moves through the
-on-screen keyboard and A types the selected key while it is open. The left and
-right sticks can be routed to an emulated joystick or disabled. Use RetroArch's
-input remapping to bind your physical controls to those targets.
+## Core Options
 
-For paddle games, turn on **Paddle Controls** in Core Options. D-pad Left/Right
-nudge the paddle at the selected **Paddle Speed**; left-stick horizontal
-deflection adjusts the nudge speed. To nudge with keyboard keys, bind them to
-Joypad Left/Right in RetroArch's Port 1 Controls.
+### Controls
 
-In Core Options > Machine, **Auto** selects a machine from recognized ROM
-metadata and uses that profile's default RAM and CPU. Hardware overrides apply
-when content is loaded. Use **RAM Size** and **CPU Type** to override them;
-unsupported RAM sizes are ignored with a warning.
+Assign RetroPad buttons to emulated keyboard keys or joystick actions. You can
+also assign **Toggle on-screen keyboard** to any RetroPad button; Select has
+this action by default. The D-pad moves through the on-screen keyboard and A
+types the selected key while it is open. The left and right sticks can be
+routed to an emulated joystick or disabled. Use RetroArch's input remapping to
+bind your physical controls to those targets.
 
-For cassette software, **Fast Tape Loading** is enabled by default. Turn it off
-in Core Options > Media if a tape program does not work with fast loading; the
-change applies the next time content is loaded.
+For paddle games, turn on **Paddle Controls**. D-pad Left/Right nudge the
+paddle at the selected **Paddle Speed**; left-stick horizontal deflection
+adjusts the nudge speed. To nudge with keyboard keys, bind them to Joypad
+Left/Right in RetroArch's Port 1 Controls.
+
+### Machine
+
+**Auto** selects a machine from recognized ROM metadata and uses that profile's
+default RAM and CPU. Set **RAM Size** or **CPU Type** to override those
+defaults; hardware changes apply when content is loaded. Unsupported RAM sizes
+are ignored with a warning.
+
+### Media
+
+**Fast Tape Loading** is enabled by default. Turn it off if cassette software
+does not work with fast loading; the change applies the next time content is
+loaded.
+
+### TV & Picture
+
+Adjust the TV input, composite rendering, picture area, brightness, contrast,
+saturation, and hue to tune the displayed image.
 
 ## Sources and licenses
 
