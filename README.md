@@ -32,7 +32,10 @@ Left/Right in RetroArch's Port 1 Controls.
 **Auto** selects a machine from recognized ROM metadata and uses that profile's
 default RAM and CPU. Set **RAM Size** or **CPU Type** to override those
 defaults; hardware changes apply when content is loaded. Unsupported RAM sizes
-are ignored with a warning.
+are ignored with a warning. **Auto machine selection pop-ups** defaults to
+**only on failure**, which explains when a machine cannot be determined and
+names the fallback; choose **off** to suppress notices or **always** to also
+show successful automatic selections.
 
 ### Media
 
