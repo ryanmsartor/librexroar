@@ -26,10 +26,13 @@ static bool detect_machine(const char *path, char *machine, size_t machine_size)
 	uint32_t crc32 = CRC32_RESET;
 	if (file_size > 0) {
 		crc32 = fs_file_crc32(file);
-		while ((file_size & 0xfff) != 0) {
-			const uint8_t padding = 0xff;
-			crc32 = crc32_block(crc32, &padding, 1);
-			file_size++;
+		unsigned padding_size = (unsigned)((0x1000 -
+			((uint64_t)file_size & 0xfff)) & 0xfff);
+		if (padding_size != 0) {
+			uint8_t padding[0xfff];
+			memset(padding, 0xff, padding_size);
+			crc32 = crc32_block(crc32, padding, padding_size);
+			file_size += padding_size;
 		}
 	}
 	fclose(file);
@@ -106,7 +109,7 @@ unsigned retro_api_version(void) {
 void retro_get_system_info(struct retro_system_info *info) {
 	*info = (struct retro_system_info){
 		.library_name = "LibreXRoar",
-		.library_version = "1.14.0.dev (LR v0.1.0)",
+		.library_version = "1.14.0.dev (LR v0.1.1)",
 		.valid_extensions = "cas|wav|vdk|dsk|os9|dmk|bin|dgn|cco|hex|s19|k7|sn|ram|rom|ccc|bas|asc|vhd|ide|img",
 		.need_fullpath = true,
 		.block_extract = false,

@@ -86,5 +86,6 @@ add_custom_command(
 		"-DC_COMPILER_FLAGS=${LIBRETRO_C_FLAGS}"
 		-P "${CMAKE_CURRENT_SOURCE_DIR}/libretro/BuildCore.cmake"
 	DEPENDS ${LIBRETRO_SOURCES} ${LIBRETRO_INTERNAL_HEADERS} ${XROAR_INPUTS}
+		"${CMAKE_CURRENT_SOURCE_DIR}/libretro/BuildCore.cmake"
 	VERBATIM)
 add_custom_target(xroar_libretro ALL DEPENDS "${LIBRETRO_CORE}")
