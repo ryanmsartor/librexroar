@@ -1,14 +1,14 @@
 # LibreXRoar
 A libretro port of the xroar project
 
-## Controls
+## Default Controls
 
-- **D-pad / left analog stick:** Move the emulated joystick by default.
-- **A / B:** Joystick fire buttons by default.
-- **X / Y / Start:** Emulated N / Y / Enter by default.
-- **L1/L2/L3 / R1/R2/R3:** Unassigned by default.
-- **Select:** Open or dismiss the on-screen keyboard by default. Use the D-pad
-  to choose a key and A to type it.
+- **D-pad / left analog stick:** Move the emulated joystick.
+- **A / B:** Joystick fire buttons.
+- **X / Y / Start:** Emulated N / Y / Enter.
+- **R2:** Hold to fast-forward.
+- **L1/L2/L3 / R1/R3 / right analog stick:** Unassigned.
+- **Select:** Open or dismiss the on-screen keyboard. Use the D-pad to choose a key and A to type it.
 - **Keyboard:** Type directly using your host keyboard.
 
 ## Core Options
@@ -21,6 +21,8 @@ this action by default. The D-pad moves through the on-screen keyboard and A
 types the selected key while it is open. The left and right sticks can be
 routed to an emulated joystick or disabled. Use RetroArch's input remapping to
 bind your physical controls to those targets.
+The mappable actions also include **Fast Forward (hold)** and
+**Fast Forward (toggle)**.
 
 For paddle games, turn on **Paddle Controls**. D-pad Left/Right nudge the
 paddle at the selected **Paddle Speed**; left-stick horizontal deflection

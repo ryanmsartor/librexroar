@@ -134,7 +134,7 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 		.key = "xroar_input_" #button, \
 		.desc = "RetroPad " label, \
 		.desc_categorized = label, \
-		.info = "Selects an emulated keyboard key, joystick action, or on-screen keyboard toggle.", \
+		.info = "Selects an emulated keyboard key, joystick action, fast-forward control, or on-screen keyboard toggle.", \
 		.category_key = "controls", \
 		.default_value = default_action, \
 	},
@@ -150,7 +150,7 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 	INPUT_OPTION(l2, "L2 Action", "Disabled")
 	INPUT_OPTION(l3, "L3 Action", "Disabled")
 	INPUT_OPTION(r, "R1 Action", "Disabled")
-	INPUT_OPTION(r2, "R2 Action", "Disabled")
+	INPUT_OPTION(r2, "R2 Action", "Fast Forward (hold)")
 	INPUT_OPTION(r3, "R3 Action", "Disabled")
 	{
 		.key = "xroar_left_stick",

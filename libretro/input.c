@@ -29,6 +29,8 @@ struct libretro_joystick_control {
 enum libretro_input_action_type {
 	LIBRETRO_INPUT_ACTION_DISABLED,
 	LIBRETRO_INPUT_ACTION_OSK_TOGGLE,
+	LIBRETRO_INPUT_ACTION_FAST_FORWARD_HOLD,
+	LIBRETRO_INPUT_ACTION_FAST_FORWARD_TOGGLE,
 	LIBRETRO_INPUT_ACTION_UNICODE,
 	LIBRETRO_INPUT_ACTION_SCANCODE,
 	LIBRETRO_INPUT_ACTION_JOYSTICK,
@@ -112,6 +114,12 @@ static bool input_actions_initialized;
 static unsigned mapped_input_actions[LIBRETRO_INPUT_TARGET_COUNT];
 static unsigned mapped_key_press_counts[LIBRETRO_INPUT_ACTION_MAX];
 static bool joypad_target_pressed[LIBRETRO_INPUT_TARGET_COUNT];
+static bool fast_forward_toggle_enabled;
+static bool fast_forward_toggle_was_pressed;
+static bool fast_forward_override_active;
+static bool fast_forward_override_support_checked;
+static bool fast_forward_override_supported;
+static bool fast_forward_override_warning_reported;
 static unsigned controller_device[JOYSTICK_NUM_PORTS] = {
 	RETRO_DEVICE_JOYPAD, RETRO_DEVICE_JOYPAD
 };
@@ -145,7 +153,7 @@ static const char * const default_input_action_names[LIBRETRO_INPUT_TARGET_COUNT
 	"Disabled",
 	"Disabled",
 	"Disabled",
-	"Disabled",
+	"Fast Forward (hold)",
 	"Disabled",
 	"Disabled",
 };
@@ -189,6 +197,8 @@ static void initialize_input_actions(void) {
 	input_actions_initialized = true;
 	add_input_action("Disabled", LIBRETRO_INPUT_ACTION_DISABLED, 0);
 	add_input_action("Toggle on-screen keyboard", LIBRETRO_INPUT_ACTION_OSK_TOGGLE, 0);
+	add_input_action("Fast Forward (hold)", LIBRETRO_INPUT_ACTION_FAST_FORWARD_HOLD, 0);
+	add_input_action("Fast Forward (toggle)", LIBRETRO_INPUT_ACTION_FAST_FORWARD_TOGGLE, 0);
 	add_input_action("Joystick 1 Up", LIBRETRO_INPUT_ACTION_JOYSTICK, LIBRETRO_JOYSTICK_1_UP);
 	add_input_action("Joystick 1 Down", LIBRETRO_INPUT_ACTION_JOYSTICK, LIBRETRO_JOYSTICK_1_DOWN);
 	add_input_action("Joystick 1 Left", LIBRETRO_INPUT_ACTION_JOYSTICK, LIBRETRO_JOYSTICK_1_LEFT);
@@ -257,6 +267,59 @@ static bool input_target_is_osk_toggle(unsigned target) {
 	unsigned action = mapped_input_actions[target];
 	return action < input_action_count &&
 		input_actions[action].type == LIBRETRO_INPUT_ACTION_OSK_TOGGLE;
+}
+
+static void warn_fast_forward_override_unavailable(void) {
+	if (fast_forward_override_warning_reported)
+		return;
+	fprintf(stderr,
+		"[xroar-libretro] Fast-forward input actions require frontend support for libretro fast-forward overrides.\n");
+	fast_forward_override_warning_reported = true;
+}
+
+static void set_fast_forward_override(bool enabled) {
+	if (enabled == fast_forward_override_active || !environ_cb)
+		return;
+	if (!fast_forward_override_support_checked) {
+		fast_forward_override_supported =
+			environ_cb(RETRO_ENVIRONMENT_SET_FASTFORWARDING_OVERRIDE, NULL);
+		fast_forward_override_support_checked = true;
+	}
+	if (!fast_forward_override_supported) {
+		if (enabled)
+			warn_fast_forward_override_unavailable();
+		return;
+	}
+
+	struct retro_fastforwarding_override override = {
+		.ratio = 0.0f,
+		.fastforward = enabled,
+		.notification = enabled,
+		.inhibit_toggle = false,
+	};
+	if (!environ_cb(RETRO_ENVIRONMENT_SET_FASTFORWARDING_OVERRIDE, &override)) {
+		fast_forward_override_supported = false;
+		fast_forward_override_active = false;
+		warn_fast_forward_override_unavailable();
+		return;
+	}
+	fast_forward_override_active = enabled;
+}
+
+static void update_fast_forward(void) {
+	bool hold_pressed = false;
+	bool toggle_pressed = false;
+	for (unsigned i = 0; i < LIBRETRO_INPUT_TARGET_COUNT; ++i) {
+		if (!joypad_target_pressed[i] || mapped_input_actions[i] >= input_action_count)
+			continue;
+		enum libretro_input_action_type type = input_actions[mapped_input_actions[i]].type;
+		hold_pressed |= type == LIBRETRO_INPUT_ACTION_FAST_FORWARD_HOLD;
+		toggle_pressed |= type == LIBRETRO_INPUT_ACTION_FAST_FORWARD_TOGGLE;
+	}
+	if (toggle_pressed && !fast_forward_toggle_was_pressed)
+		fast_forward_toggle_enabled = !fast_forward_toggle_enabled;
+	fast_forward_toggle_was_pressed = toggle_pressed;
+	set_fast_forward_override(hold_pressed || fast_forward_toggle_enabled);
 }
 
 static void release_mapped_keyboard_actions(void) {
@@ -360,6 +423,10 @@ static void libretro_keyboard_event(bool down, unsigned keycode,
 
 void libretro_input_set_environment(retro_environment_t cb) {
 	environ_cb = cb;
+	fast_forward_override_active = false;
+	fast_forward_override_support_checked = false;
+	fast_forward_override_supported = false;
+	fast_forward_override_warning_reported = false;
 }
 
 void libretro_input_set_poll(retro_input_poll_t cb) {
@@ -378,6 +445,9 @@ void libretro_input_set_active(bool value) {
 		onscreen_keyboard_toggle_was_pressed = false;
 		onscreen_keyboard_a_was_pressed = false;
 		onscreen_keyboard_nav_previous = 0;
+		fast_forward_toggle_enabled = false;
+		fast_forward_toggle_was_pressed = false;
+		set_fast_forward_override(false);
 	}
 }
 
@@ -399,6 +469,9 @@ void libretro_input_init(void) {
 void libretro_input_read_options(void) {
 	libretro_options_read_paddle(&paddle_controls_enabled, &paddle_control_speed);
 	release_mapped_keyboard_actions();
+	fast_forward_toggle_enabled = false;
+	fast_forward_toggle_was_pressed = false;
+	set_fast_forward_override(false);
 	initialize_input_actions();
 	for (unsigned i = 0; i < LIBRETRO_INPUT_TARGET_COUNT; ++i) {
 		const char *value = libretro_options_input_action(i);
@@ -796,6 +869,7 @@ void libretro_input_run(void) {
 		input_poll_cb();
 	update_joypad_keys();
 	update_paddle_controls();
+	update_fast_forward();
 }
 
 static uint8_t osk_glyph(char c, unsigned row) {
