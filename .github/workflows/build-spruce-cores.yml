@@ -210,9 +210,9 @@ jobs:
               --title "$title" \
               --notes "Spruce-compatible ARMHF and ARM64 XRoar libretro cores built from commit $SOURCE_SHA. Source and license are available at this tag."
           fi
-          gh release upload "$RELEASE_TAG" xroar_libretro_spruce.zip --clobber
+          gh release upload "$RELEASE_TAG" xroar_libretro.zip --clobber
           assets=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
-          if ! grep -Fxq xroar_libretro_spruce.zip <<< "$assets"; then
-            echo "::error::Release $RELEASE_TAG is missing xroar_libretro_spruce.zip"
+          if ! grep -Fxq xroar_libretro.zip <<< "$assets"; then
+            echo "::error::Release $RELEASE_TAG is missing xroar_libretro.zip"
             exit 1
           fi
