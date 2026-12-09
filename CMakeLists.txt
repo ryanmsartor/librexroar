@@ -19,7 +19,8 @@ set(XROAR_PATCHES
 	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-resolution-loop-hoist.patch"
 	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-border-fill-batch.patch")
 list(APPEND XROAR_PATCHES
-	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-render-mode-hoist.patch")
+	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-render-mode-hoist.patch"
+	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-common-address-fastpath.patch")
 set(XROAR_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/xroar-build")
 set(XROAR_CONFIGURE_HOST "" CACHE STRING
 	"Autoconf host triplet when cross-compiling XRoar")

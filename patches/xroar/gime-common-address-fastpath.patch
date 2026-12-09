@@ -1,0 +1,8 @@
+--- a/src/tcc1014/tcc1014.c
++++ b/src/tcc1014/tcc1014.c
+@@ -733,4 +733,4 @@
+ 		bool use_mmu = gime->MMUEN;
+ 
+-		if (A >= 0xfe00) {
++		if (UNLIKELY(A >= 0xfe00)) {
+ 			if (gime->MC3) {
