@@ -1,0 +1,90 @@
+--- a/src/tcc1014/tcc1014.c
++++ b/src/tcc1014/tcc1014.c
+@@ -1300,19 +1300,22 @@
+ 	if (gime->horizontal.npixels >= beam_to)
+ 		return;
+ 
+-	uint8_t *pixel = gime->pixel_data + gime->horizontal.npixels;
++	unsigned npixels = gime->horizontal.npixels;
++	uint8_t *pixel = gime->pixel_data + npixels;
+ 
+ 	// Left border
+-	while (gime->horizontal.npixels < gime->horizontal.tHS_AA) {
++	while (npixels < gime->horizontal.tHS_AA) {
+ 		*(pixel++) = gime->border_colour;
+ 		*(pixel++) = gime->border_colour;
+-		gime->horizontal.npixels += 2;
+-		if (gime->horizontal.npixels >= beam_to)
++		npixels += 2;
++		if (npixels >= beam_to) {
++			gime->horizontal.npixels = npixels;
+ 			return;
++		}
+ 	}
+ 
+ 	// Active area
+-	while (gime->horizontal.npixels < gime->horizontal.tHS_RB) {
++	while (npixels < gime->horizontal.tHS_RB) {
+ 		enum vdg_render_mode render_mode;
+ 		uint_fast8_t gdata;
+ 		uint_fast8_t fg_colour = 0;
+@@ -1489,7 +1492,7 @@
+ 				*(pixel+14) = c3;
+ 				*(pixel+15) = c3;
+ 				pixel += 16;
+-				gime->horizontal.npixels += 16;
++				npixels += 16;
+ 				break;
+ 
+ 			case 1:
+@@ -1502,7 +1505,7 @@
+ 				*(pixel+6) = c3;
+ 				*(pixel+7) = c3;
+ 				pixel += 8;
+-				gime->horizontal.npixels += 8;
++				npixels += 8;
+ 				break;
+ 
+ 			case 2:
+@@ -1511,30 +1514,35 @@
+ 				*(pixel+2) = c2;
+ 				*(pixel+3) = c3;
+ 				pixel += 4;
+-				gime->horizontal.npixels += 4;
++				npixels += 4;
+ 				break;
+ 
+ 			case 3:
+ 				*(pixel) = c0;
+ 				*(pixel+1) = c2;
+ 				pixel += 2;
+-				gime->horizontal.npixels += 2;
++				npixels += 2;
+ 				break;
+ 			}
+ 		}
+ 
+-		if (gime->horizontal.npixels >= beam_to)
++		if (npixels >= beam_to) {
++			gime->horizontal.npixels = npixels;
+ 			return;
++		}
+ 	}
+ 
+ 	// Right border
+-	while (gime->horizontal.npixels < gime->horizontal.tHS_FP) {
++	while (npixels < gime->horizontal.tHS_FP) {
+ 		*(pixel++) = gime->border_colour;
+ 		*(pixel++) = gime->border_colour;
+-		gime->horizontal.npixels += 2;
+-		if (gime->horizontal.npixels >= beam_to)
++		npixels += 2;
++		if (npixels >= beam_to) {
++			gime->horizontal.npixels = npixels;
+ 			return;
++		}
+ 	}
++	gime->horizontal.npixels = npixels;
+ }
+ 
+ // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -

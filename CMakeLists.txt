@@ -5,13 +5,16 @@ project(xroar_libretro_core LANGUAGES C)
 
 find_program(AUTORECONF_EXECUTABLE autoreconf REQUIRED)
 find_program(MAKE_EXECUTABLE NAMES gmake make REQUIRED)
+find_program(GIT_EXECUTABLE git REQUIRED)
 set(LIBRETRO_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libretro" CACHE PATH
 	"Directory containing libretro.h (defaults to the vendored header)")
 if(NOT EXISTS "${LIBRETRO_INCLUDE_DIR}/libretro.h")
 	message(FATAL_ERROR "libretro.h not found in ${LIBRETRO_INCLUDE_DIR}")
 endif()
 
-set(XROAR_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/xroar")
+set(XROAR_UPSTREAM_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/xroar")
+set(XROAR_SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/xroar-src")
+set(XROAR_PATCH "${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/scanline-pixel-counter.patch")
 set(XROAR_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/xroar-build")
 set(XROAR_CONFIGURE_HOST "" CACHE STRING
 	"Autoconf host triplet when cross-compiling XRoar")
@@ -19,6 +22,19 @@ string(TOUPPER "${CMAKE_BUILD_TYPE}" LIBRETRO_BUILD_TYPE_UPPER)
 set(LIBRETRO_CONFIG_C_FLAGS_VAR "CMAKE_C_FLAGS_${LIBRETRO_BUILD_TYPE_UPPER}")
 set(LIBRETRO_C_FLAGS "${CMAKE_C_FLAGS} ${${LIBRETRO_CONFIG_C_FLAGS_VAR}}")
 file(MAKE_DIRECTORY "${XROAR_BUILD_DIR}")
+
+# Stage XRoar so local patches never modify the submodule.
+file(REMOVE_RECURSE "${XROAR_SOURCE_DIR}")
+file(COPY "${XROAR_UPSTREAM_SOURCE_DIR}/" DESTINATION "${XROAR_SOURCE_DIR}")
+file(REMOVE_RECURSE "${XROAR_SOURCE_DIR}/.git")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${XROAR_PATCH}")
+execute_process(
+	COMMAND "${GIT_EXECUTABLE}" apply --no-index "${XROAR_PATCH}"
+	WORKING_DIRECTORY "${XROAR_SOURCE_DIR}"
+	RESULT_VARIABLE XROAR_PATCH_RESULT)
+if(NOT XROAR_PATCH_RESULT EQUAL 0)
+	message(FATAL_ERROR "Could not apply the local XRoar performance patch")
+endif()
 
 # XRoar currently ships an Autotools build. Generate and configure it in the
 # CMake build tree, then reuse its selected source list and generated objects.
@@ -55,10 +71,11 @@ if(NOT XROAR_CONFIGURE_RESULT EQUAL 0)
 endif()
 
 file(GLOB_RECURSE XROAR_INPUTS CONFIGURE_DEPENDS
-	"${XROAR_SOURCE_DIR}/src/*.c"
-	"${XROAR_SOURCE_DIR}/src/*.h"
-	"${XROAR_SOURCE_DIR}/portalib/*.c"
-	"${XROAR_SOURCE_DIR}/portalib/*.h")
+	"${XROAR_UPSTREAM_SOURCE_DIR}/src/*.c"
+	"${XROAR_UPSTREAM_SOURCE_DIR}/src/*.h"
+	"${XROAR_UPSTREAM_SOURCE_DIR}/portalib/*.c"
+	"${XROAR_UPSTREAM_SOURCE_DIR}/portalib/*.h")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${XROAR_INPUTS})
 
 set(LIBRETRO_CORE "${CMAKE_CURRENT_BINARY_DIR}/librexroar_libretro${CMAKE_SHARED_MODULE_SUFFIX}")
 set(LIBRETRO_SOURCES
@@ -86,6 +103,7 @@ add_custom_command(
 		"-DC_COMPILER_FLAGS=${LIBRETRO_C_FLAGS}"
 		-P "${CMAKE_CURRENT_SOURCE_DIR}/libretro/BuildCore.cmake"
 	DEPENDS ${LIBRETRO_SOURCES} ${LIBRETRO_INTERNAL_HEADERS} ${XROAR_INPUTS}
+		"${XROAR_PATCH}"
 		"${CMAKE_CURRENT_SOURCE_DIR}/libretro/BuildCore.cmake"
 	VERBATIM)
 add_custom_target(xroar_libretro ALL DEPENDS "${LIBRETRO_CORE}")
