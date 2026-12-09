@@ -31,11 +31,16 @@ by themselves.
 | MC6847 scanline local counters | Auto-selected 76-ROM run: throughput +1.84% on CoCo and +4.63% on Dragon 32, but -2.45% on CoCo 3. | Rejected under the no-regression requirement, even though the changed MC6847 path is not used by CoCo 3. |
 | 6809 instruction-hook branch hint | Repeated 6,000-frame Auto pilots showed cycle deltas of -0.37% on CoCo, -0.14% on Dragon 32, and +0.71% on CoCo 3; no reliable gain. | Discarded before a full sweep. |
 | Event-queue branch hint | Full 76-ROM Auto run: throughput -1.32% on CoCo, +0.15% on CoCo 3, and +4.34% on Dragon 32. | Rejected because it regressed CoCo. |
+| GIME scanline mode-field cache | Three 6,000-frame Arkanoid Auto pairs showed +2.43% mean throughput. The full 76-ROM Auto sweep instead measured -0.16% overall: CoCo -0.79%, CoCo 3 -0.32%, Dragon 64 +2.38%; 42/76 titles were faster. | Rejected; the pilot gain did not reproduce across the Auto workload. |
+| SAM common low-RAM decode fast path | Full 76-ROM Auto sweep at 3,000 frames/title: -0.05% overall throughput (403.0 vs. 403.2 FPS); CoCo +0.76%, CoCo 3 -0.74%, Dragon 64 -1.72%; 42/76 titles were faster. A branch-hinted variant's three 6,000-frame pilots showed -4.06% CoCo, -0.99% Dragon 64, and -0.55% CoCo 3 mean throughput changes. | Rejected; no overall gain, with measured regressions on CoCo 3 and Dragon 64. The branch-hinted variant also failed to show a pilot gain. |
 
 ## Benchmark notes
 
 - The 76-ROM Auto set selected CoCo for 47 titles, CoCo 3 for 16, and Dragon 32
   for 13. Confirm the selected machine from core logs for both variants.
+- With a different installed firmware set, a later Auto sweep selected Dragon 64
+  for those 13 fallback titles. Record firmware context and verify each selected
+  machine instead of assuming fallback results are invariant.
 - A prior CoCo 3-only benchmark does not establish that a shared-path change is
   safe for Auto. Use Auto and check each machine group separately.
 - For uncapped RetroArch tests, explicitly activate fast-forward and verify it
