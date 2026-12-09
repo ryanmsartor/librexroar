@@ -1,0 +1,26 @@
+--- a/src/tcc1014/tcc1014.c
++++ b/src/tcc1014/tcc1014.c
+@@ -1419,9 +1419,12 @@
+ 		// Consider 4 bits at a time, twice.
+ 		unsigned resolution = gime->resolution;
++		const bool coco_mode = gime->COCO;
++		const uint_fast8_t cmask =
++			(!coco_mode && gime->MOCH && gime->want_composite) ? 0x30 : 0x3f;
+ 		for (int i = 2; i; --i) {
+ 			uint_fast8_t c0, c1, c2, c3;
+ 
+-			if (gime->COCO) {
++			if (coco_mode) {
+ 				// VDG compatible mode
+ 				switch (render_mode) {
+ 				case TCC1014_RENDER_SG: default:
+@@ -1447,9 +1450,7 @@
+ 				// With the "monochrome" bit set, the grey at
+ 				// that intensity is emitted - but only for
+ 				// composite, so we need to know if that's what
+ 				// the user is viewing.
+-				uint_fast8_t cmask = (gime->MOCH && gime->want_composite) ? 0x30 : 0x3f;
+-
+ 				if (gime->BP) {
+ 					switch (gime->CRES) {
+ 					case 0: default:
