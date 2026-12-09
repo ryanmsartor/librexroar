@@ -91,7 +91,7 @@ jobs:
                 -DXROAR_CONFIGURE_HOST=aarch64-linux-gnu
               cmake --build build-arm64 --parallel "$(nproc)" --target xroar_libretro
             '
-          cp build-arm64/xroar_libretro.so output/cores64/
+          cp build-arm64/librexroar_libretro.so output/cores64/
 
       - name: Build ARMHF core
         run: |
@@ -110,7 +110,7 @@ jobs:
                 -DCMAKE_C_FLAGS="-mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard"
               cmake --build build-armhf --parallel "$(nproc)" --target xroar_libretro
             '
-          cp build-armhf/xroar_libretro.so output/cores/
+          cp build-armhf/librexroar_libretro.so output/cores/
 
       - name: Verify core architectures and Spruce glibc floors
         run: |
@@ -138,19 +138,19 @@ jobs:
             fi
           }
 
-          file output/cores64/xroar_libretro.so | grep -Eqi 'aarch64|ARM aarch64'
-          file output/cores/xroar_libretro.so | grep -q 'ARM, EABI5'
-          require_floor output/cores64/xroar_libretro.so 2.31
-          require_floor output/cores/xroar_libretro.so 2.23
+          file output/cores64/librexroar_libretro.so | grep -Eqi 'aarch64|ARM aarch64'
+          file output/cores/librexroar_libretro.so | grep -q 'ARM, EABI5'
+          require_floor output/cores64/librexroar_libretro.so 2.31
+          require_floor output/cores/librexroar_libretro.so 2.23
 
       - name: Package Spruce core layout
         run: |
           set -euo pipefail
           mkdir -p output/info
-          cp libretro/xroar_libretro.info output/info/
+          cp libretro/librexroar_libretro.info output/info/
           cp LICENSE xroar/COPYING.GPL xroar/COPYING.LGPL output/
           cd output
-          zip -9 -r ../xroar_libretro_spruce.zip \
+          zip -9 -r ../xroar_libretro.zip \
             cores/ cores64/ info/ LICENSE COPYING.GPL COPYING.LGPL
 
       - name: Upload Spruce core package
