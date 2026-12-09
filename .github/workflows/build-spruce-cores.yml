@@ -76,7 +76,8 @@ jobs:
               set -euo pipefail
               apt-get update
               apt-get install -y --no-install-recommends automake
-              cmake -S . -B build-arm64 -DCMAKE_BUILD_TYPE=Release
+              cmake -S . -B build-arm64 -DCMAKE_BUILD_TYPE=Release \
+                -DXROAR_CONFIGURE_HOST=aarch64-linux-gnu
               cmake --build build-arm64 --parallel "$(nproc)" --target xroar_libretro
             '
           cp build-arm64/xroar_libretro.so output/cores64/
@@ -94,6 +95,7 @@ jobs:
               apt-get update
               apt-get install -y --no-install-recommends automake
               cmake -S . -B build-armhf -DCMAKE_BUILD_TYPE=Release \
+                -DXROAR_CONFIGURE_HOST=arm-linux-gnueabihf \
                 -DCMAKE_C_FLAGS="-mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard"
               cmake --build build-armhf --parallel "$(nproc)" --target xroar_libretro
             '

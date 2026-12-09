@@ -13,6 +13,8 @@ endif()
 
 set(XROAR_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/xroar")
 set(XROAR_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/xroar-build")
+set(XROAR_CONFIGURE_HOST "" CACHE STRING
+	"Autoconf host triplet when cross-compiling XRoar")
 file(MAKE_DIRECTORY "${XROAR_BUILD_DIR}")
 
 # XRoar currently ships an Autotools build. Generate and configure it in the
@@ -25,12 +27,18 @@ if(NOT AUTORECONF_RESULT EQUAL 0)
 	message(FATAL_ERROR "autoreconf failed while preparing the XRoar submodule")
 endif()
 
+set(XROAR_CONFIGURE_ARGS)
+if(XROAR_CONFIGURE_HOST)
+	list(APPEND XROAR_CONFIGURE_ARGS "--host=${XROAR_CONFIGURE_HOST}")
+endif()
+
 execute_process(
 	COMMAND "${CMAKE_COMMAND}" -E env
 		"CC=${CMAKE_C_COMPILER}"
 		"CFLAGS=${CMAKE_C_FLAGS} -fPIC"
 		"no_x=yes"
 		"${XROAR_SOURCE_DIR}/configure"
+		${XROAR_CONFIGURE_ARGS}
 		--enable-dragon --enable-coco3 --enable-mc10
 		--without-gtk3 --without-gtk2 --without-gtkgl
 		--without-sdl3 --without-sdl2 --without-opengl --without-cocoa

@@ -1,4 +1,4 @@
-display_name = "Dragon / Tandy 8-bit Computers (XRoar)"
+display_name = "Dragon / Tandy 8-bit Computers (LibreXRoar)"
 authors = "XRoar contributors; Ry"
 supported_extensions = "cas|wav|vdk|dsk|os9|dmk|bin|dgn|cco|hex|s19|k7|sn|ram|rom|ccc|bas|asc|vhd|ide|img"
 corename = "xroar"
