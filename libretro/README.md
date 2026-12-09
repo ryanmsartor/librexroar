@@ -31,7 +31,8 @@ respectively.
 Build from the repository root with CMake:
 
 ```sh
-cmake -S . -B build
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG"
 cmake --build build --target xroar_libretro
 ```
 
@@ -61,7 +62,13 @@ perf report -i /tmp/librexroar-perf.data
 
 Exit the frontend to finish profiling. Compare runs using the same content,
 frontend settings, and duration. `perf` permissions and availability depend on
-the target system.
+the target system. If `perf` is unavailable, `--time` reports elapsed and CPU
+time for the command:
+
+```sh
+tools/profile-libretro.sh --time -- retroarch \
+  -L build/librexroar_libretro.so /path/to/content.rom
+```
 
 Run the video scanline-copy regression test with:
 

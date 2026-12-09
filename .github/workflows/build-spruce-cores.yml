@@ -33,6 +33,9 @@ jobs:
       - name: Test doubled video scanlines
         run: tests/run-video-copy-test.sh
 
+      - name: Test profiling time mode
+        run: tools/profile-libretro.sh --time -- true
+
   build:
     runs-on: ubuntu-latest
     outputs:
@@ -97,6 +100,7 @@ jobs:
               apt-get update
               apt-get install -y --no-install-recommends automake
               cmake -S . -B build-arm64 -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG" \
                 -DXROAR_CONFIGURE_HOST=aarch64-linux-gnu
               cmake --build build-arm64 --parallel "$(nproc)" --target xroar_libretro
             '
@@ -115,6 +119,7 @@ jobs:
               apt-get update
               apt-get install -y --no-install-recommends automake
               cmake -S . -B build-armhf -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG" \
                 -DXROAR_CONFIGURE_HOST=arm-linux-gnueabihf \
                 -DCMAKE_C_FLAGS="-mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard"
               cmake --build build-armhf --parallel "$(nproc)" --target xroar_libretro
