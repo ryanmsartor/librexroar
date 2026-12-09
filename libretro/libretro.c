@@ -149,6 +149,8 @@ bool retro_load_game(const struct retro_game_info *game) {
 	argv[argc++] = "libretro";
 	argv[argc++] = "-ao";
 	argv[argc++] = "libretro";
+	if (!libretro_options_fast_tape_loading())
+		argv[argc++] = "-no-tape-fast";
 	if (machine) {
 		argv[argc++] = "-machine";
 		argv[argc++] = (char *)machine;

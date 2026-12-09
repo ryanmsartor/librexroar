@@ -23,6 +23,7 @@ const char *libretro_options_get(const char *key);
 const char *libretro_options_selected_machine(void);
 const char *libretro_options_ram_size(const char *machine);
 const char *libretro_options_cpu(const char *machine);
+bool libretro_options_fast_tape_loading(void);
 const char *libretro_options_system_directory(void);
 bool libretro_options_updated(void);
 void libretro_options_read_paddle(bool *enabled, int32_t *speed);

@@ -28,6 +28,10 @@ metadata and uses that profile's default RAM and CPU. Hardware overrides apply
 when content is loaded. Use **RAM Size** and **CPU Type** to override them;
 unsupported RAM sizes are ignored with a warning.
 
+For cassette software, **Fast Tape Loading** is enabled by default. Turn it off
+in Core Options > Media if a tape program does not work with fast loading; the
+change applies the next time content is loaded.
+
 ## Sources and licenses
 
 - [XRoar](https://www.6809.org.uk/git/xroar.git) — GPL-3.0-or-later ([license](xroar/COPYING.GPL)); some included components use LGPL-3.0-or-later ([license](xroar/COPYING.LGPL)).

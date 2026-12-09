@@ -5,7 +5,7 @@
 
 #include "libretro_internal.h"
 
-#define CORE_BASE_OPTION_COUNT 12
+#define CORE_BASE_OPTION_COUNT 13
 #define CORE_OPTION_COUNT (CORE_BASE_OPTION_COUNT + LIBRETRO_INPUT_TARGET_COUNT + \
 			   LIBRETRO_ANALOG_STICK_COUNT)
 #define TUNING_VALUE_COUNT 21
@@ -17,6 +17,7 @@ static retro_environment_t environ_cb;
 static struct retro_core_option_v2_category core_option_categories[] = {
 	{ "machine", "Machine", "Configure the emulated computer hardware." },
 	{ "controls", "Controls", "Configure how RetroPad inputs control the emulated machine." },
+	{ "media", "Media", "Configure tape and disk image loading behavior." },
 	{ "tv_picture", "TV & Picture", "Configure XRoar's video signal and image." },
 	{ NULL, NULL, NULL },
 };
@@ -43,6 +44,13 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 		.info = "Auto uses the machine profile's CPU. XRoar's 6309 emulation is unverified; CPU overrides do not apply to MC-10.",
 		.category_key = "machine",
 		.default_value = "Auto",
+	},
+	{
+		.key = "xroar_fast_tape_loading",
+		.desc = "Fast Tape Loading",
+		.info = "Disable if cassette software is incompatible with XRoar's fast loader; applies when content is loaded.",
+		.category_key = "media",
+		.default_value = "On",
 	},
 	{
 		.key = "xroar_paddle_controls",
@@ -199,6 +207,11 @@ static const struct retro_core_option_value cpu_option_values[] = {
 	{ "6309", NULL },
 	{ NULL, NULL },
 };
+static const struct retro_core_option_value tape_loading_option_values[] = {
+	{ "On", NULL },
+	{ "Off", NULL },
+	{ NULL, NULL },
+};
 static const struct retro_core_option_value paddle_controls_option_values[] = {
 	{ "Off", NULL }, { "On", NULL }, { NULL, NULL },
 };
@@ -326,6 +339,7 @@ static void initialize_core_options(void) {
 		machine_option_values,
 		ram_size_option_values,
 		cpu_option_values,
+		tape_loading_option_values,
 		paddle_controls_option_values,
 		paddle_speed_option_values,
 		tv_input_option_values,
@@ -518,6 +532,17 @@ const char *libretro_options_cpu(const char *machine) {
 		return "6309";
 	fprintf(stderr, "[xroar-libretro] Unknown CPU option '%s'; using Auto.\n", value);
 	return NULL;
+}
+
+bool libretro_options_fast_tape_loading(void) {
+	const char *value = libretro_options_get("xroar_fast_tape_loading");
+	if (!value || strcmp(value, "On") == 0)
+		return true;
+	if (strcmp(value, "Off") == 0)
+		return false;
+	fprintf(stderr, "[xroar-libretro] Unknown Fast Tape Loading option '%s'; using On.\n",
+		value);
+	return true;
 }
 
 void libretro_options_read_paddle(bool *enabled, int32_t *speed) {
