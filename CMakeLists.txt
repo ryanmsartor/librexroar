@@ -14,7 +14,9 @@ endif()
 
 set(XROAR_UPSTREAM_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/xroar")
 set(XROAR_SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/xroar-src")
-set(XROAR_PATCH "${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/scanline-pixel-counter.patch")
+set(XROAR_PATCHES
+	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/scanline-pixel-counter.patch"
+	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-resolution-loop-hoist.patch")
 set(XROAR_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/xroar-build")
 set(XROAR_CONFIGURE_HOST "" CACHE STRING
 	"Autoconf host triplet when cross-compiling XRoar")
@@ -27,14 +29,16 @@ file(MAKE_DIRECTORY "${XROAR_BUILD_DIR}")
 file(REMOVE_RECURSE "${XROAR_SOURCE_DIR}")
 file(COPY "${XROAR_UPSTREAM_SOURCE_DIR}/" DESTINATION "${XROAR_SOURCE_DIR}")
 file(REMOVE_RECURSE "${XROAR_SOURCE_DIR}/.git")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${XROAR_PATCH}")
-execute_process(
-	COMMAND "${GIT_EXECUTABLE}" apply --no-index "${XROAR_PATCH}"
-	WORKING_DIRECTORY "${XROAR_SOURCE_DIR}"
-	RESULT_VARIABLE XROAR_PATCH_RESULT)
-if(NOT XROAR_PATCH_RESULT EQUAL 0)
-	message(FATAL_ERROR "Could not apply the local XRoar performance patch")
-endif()
+foreach(XROAR_PATCH IN LISTS XROAR_PATCHES)
+	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${XROAR_PATCH}")
+	execute_process(
+		COMMAND "${GIT_EXECUTABLE}" apply --no-index "${XROAR_PATCH}"
+		WORKING_DIRECTORY "${XROAR_SOURCE_DIR}"
+		RESULT_VARIABLE XROAR_PATCH_RESULT)
+	if(NOT XROAR_PATCH_RESULT EQUAL 0)
+		message(FATAL_ERROR "Could not apply XRoar patch: ${XROAR_PATCH}")
+	endif()
+endforeach()
 
 # XRoar currently ships an Autotools build. Generate and configure it in the
 # CMake build tree, then reuse its selected source list and generated objects.
@@ -103,7 +107,7 @@ add_custom_command(
 		"-DC_COMPILER_FLAGS=${LIBRETRO_C_FLAGS}"
 		-P "${CMAKE_CURRENT_SOURCE_DIR}/libretro/BuildCore.cmake"
 	DEPENDS ${LIBRETRO_SOURCES} ${LIBRETRO_INTERNAL_HEADERS} ${XROAR_INPUTS}
-		"${XROAR_PATCH}"
+		${XROAR_PATCHES}
 		"${CMAKE_CURRENT_SOURCE_DIR}/libretro/BuildCore.cmake"
 	VERBATIM)
 add_custom_target(xroar_libretro ALL DEPENDS "${LIBRETRO_CORE}")

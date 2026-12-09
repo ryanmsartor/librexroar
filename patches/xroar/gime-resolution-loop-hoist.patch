@@ -1,0 +1,19 @@
+--- a/src/tcc1014/tcc1014.c
++++ b/src/tcc1014/tcc1014.c
+@@ -1411,6 +1411,7 @@
+ 		}
+ 
+ 		// Consider 4 bits at a time, twice.
++		unsigned resolution = gime->resolution;
+ 		for (int i = 2; i; --i) {
+ 			uint_fast8_t c0, c1, c2, c3;
+ 
+@@ -1473,7 +1474,7 @@
+ 			}
+ 
+ 			// Render appropriate number of pixels
+-			switch (gime->resolution) {
++			switch (resolution) {
+ 			case 0:
+ 				*(pixel) = c0;
+ 				*(pixel+1) = c0;
