@@ -156,8 +156,8 @@ jobs:
       - name: Upload Spruce core package
         uses: actions/upload-artifact@v4
         with:
-          name: xroar-libretro-spruce
-          path: xroar_libretro_spruce.zip
+          name: xroar-libretro
+          path: xroar_libretro.zip
           if-no-files-found: error
 
   create-prerelease:
@@ -181,7 +181,7 @@ jobs:
       - name: Download built package
         uses: actions/download-artifact@v4
         with:
-          name: xroar-libretro-spruce
+          name: xroar-libretro
 
       - name: Publish or replace prerelease
         env:
