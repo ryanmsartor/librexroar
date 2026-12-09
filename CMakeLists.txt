@@ -69,7 +69,9 @@ set(LIBRETRO_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/audio.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/state.c")
 set(LIBRETRO_INTERNAL_HEADERS
+	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/audio_queue.h"
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/libretro_internal.h"
+	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/video_copy.h"
 	"${LIBRETRO_INCLUDE_DIR}/libretro.h")
 add_custom_command(
 	OUTPUT "${LIBRETRO_CORE}"

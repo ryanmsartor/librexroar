@@ -2,6 +2,7 @@
 /* Owns the libretro audio module and output sample queue. */
 #include <stdlib.h>
 
+#include "audio_queue.h"
 #include "libretro_internal.h"
 #include "src/sound.h"
 
@@ -62,17 +63,9 @@ static void libretro_ao_free(void *sptr) {
 
 static void *libretro_ao_write_buffer(void *sptr, void *buffer) {
 	struct libretro_ao *ao = sptr;
-	const int16_t *samples = buffer;
-	for (unsigned i = 0; i < AUDIO_BLOCK_FRAMES; ++i) {
-		if (ao->queue_frames == AUDIO_QUEUE_FRAMES) {
-			ao->queue_head = (ao->queue_head + 1) % AUDIO_QUEUE_FRAMES;
-			ao->queue_frames--;
-		}
-		unsigned tail = (ao->queue_head + ao->queue_frames) % AUDIO_QUEUE_FRAMES;
-		ao->queue[tail * AUDIO_CHANNELS] = samples[i * AUDIO_CHANNELS];
-		ao->queue[tail * AUDIO_CHANNELS + 1] = samples[i * AUDIO_CHANNELS + 1];
-		ao->queue_frames++;
-	}
+	libretro_audio_queue_push(ao->queue, AUDIO_QUEUE_FRAMES, AUDIO_CHANNELS,
+				  &ao->queue_head, &ao->queue_frames, buffer,
+				  AUDIO_BLOCK_FRAMES);
 	return buffer;
 }
 
@@ -96,15 +89,9 @@ void libretro_audio_clear(void) {
 }
 
 static unsigned audio_pop(struct libretro_ao *ao, int16_t *dst, unsigned frames) {
-	unsigned count = ao->queue_frames < frames ? ao->queue_frames : frames;
-	for (unsigned i = 0; i < count; ++i) {
-		unsigned head = (ao->queue_head + i) % AUDIO_QUEUE_FRAMES;
-		dst[i * AUDIO_CHANNELS] = ao->queue[head * AUDIO_CHANNELS];
-		dst[i * AUDIO_CHANNELS + 1] = ao->queue[head * AUDIO_CHANNELS + 1];
-	}
-	ao->queue_head = (ao->queue_head + count) % AUDIO_QUEUE_FRAMES;
-	ao->queue_frames -= count;
-	return count;
+	return libretro_audio_queue_pop(ao->queue, AUDIO_QUEUE_FRAMES,
+					AUDIO_CHANNELS, &ao->queue_head,
+					&ao->queue_frames, dst, frames);
 }
 
 void libretro_audio_run(void) {

@@ -33,6 +33,9 @@ jobs:
       - name: Test doubled video scanlines
         run: tests/run-video-copy-test.sh
 
+      - name: Test audio queue wrap and overflow
+        run: tests/run-audio-queue-test.sh
+
       - name: Test profiling time mode
         run: tools/profile-libretro.sh --time -- true
 
