@@ -23,6 +23,8 @@ routed to an emulated joystick or disabled. Use RetroArch's input remapping to
 bind your physical controls to those targets.
 The mappable actions also include **Fast Forward (hold)** and
 **Fast Forward (toggle)**.
+**Suppress BREAK on Escape** is on by default, so Escape is ignored instead of
+sending BREAK to the emulated computer; turn it off to restore Escape-as-BREAK.
 
 For paddle games, turn on **Paddle Controls**. D-pad Left/Right nudge the
 paddle at the selected **Paddle Speed**; left-stick horizontal deflection

@@ -125,6 +125,7 @@ static unsigned controller_device[JOYSTICK_NUM_PORTS] = {
 };
 static bool active;
 static bool paddle_controls_enabled;
+static bool suppress_break_on_escape = true;
 static int32_t paddle_control_position;
 static int32_t paddle_control_speed = 1024;
 static bool onscreen_keyboard_visible;
@@ -394,6 +395,8 @@ static void libretro_keyboard_event(bool down, unsigned keycode,
 	struct keyboard_interface *keyboard = xroar.keyboard_interface;
 	if (!active || !keyboard)
 		return;
+	if (keycode == RETROK_ESCAPE && suppress_break_on_escape)
+		return;
 	bool trackable = keycode != RETROK_UNKNOWN &&
 		keycode < sizeof(keyboard_key_state) / sizeof(keyboard_key_state[0]);
 	struct libretro_key_state *state = trackable ? &keyboard_key_state[keycode] : NULL;
@@ -468,6 +471,15 @@ void libretro_input_init(void) {
 
 void libretro_input_read_options(void) {
 	libretro_options_read_paddle(&paddle_controls_enabled, &paddle_control_speed);
+	bool suppress_escape = libretro_options_suppress_break_on_escape();
+	if (suppress_escape && !suppress_break_on_escape) {
+		struct keyboard_interface *keyboard = xroar.keyboard_interface;
+		struct libretro_key_state *state = &keyboard_key_state[RETROK_ESCAPE];
+		if (keyboard && state->type == LIBRETRO_KEY_SCANCODE)
+			keyboard_release(keyboard, (int)state->value);
+		*state = (struct libretro_key_state){0};
+	}
+	suppress_break_on_escape = suppress_escape;
 	release_mapped_keyboard_actions();
 	fast_forward_toggle_enabled = false;
 	fast_forward_toggle_was_pressed = false;

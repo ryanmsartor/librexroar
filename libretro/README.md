@@ -15,6 +15,10 @@ Choose **off** to suppress these notices or **always** to also report successful
 automatic selections. The notification setting takes effect when content is
 next loaded.
 
+In the **Controls** category, **Suppress BREAK on Escape** defaults to **On**,
+so Escape is ignored instead of sending BREAK to the emulated computer. Set it
+to **Off** to restore Escape-as-BREAK behavior.
+
 The **TV & Picture** core-option category controls XRoar's video signal and
 rendering. TV Input defaults to Auto, preserving the selected machine's signal;
 RGB is supported only by the CoCo 3. Composite Renderer selects the composite

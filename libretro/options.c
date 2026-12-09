@@ -5,7 +5,7 @@
 
 #include "libretro_internal.h"
 
-#define CORE_BASE_OPTION_COUNT 14
+#define CORE_BASE_OPTION_COUNT 15
 #define CORE_OPTION_COUNT (CORE_BASE_OPTION_COUNT + LIBRETRO_INPUT_TARGET_COUNT + \
 			   LIBRETRO_ANALOG_STICK_COUNT)
 #define TUNING_VALUE_COUNT 21
@@ -57,6 +57,13 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 		.desc = "Fast Tape Loading",
 		.info = "Disable if cassette software is incompatible with XRoar's fast loader; applies when content is loaded.",
 		.category_key = "media",
+		.default_value = "On",
+	},
+	{
+		.key = "xroar_suppress_break_on_escape",
+		.desc = "Suppress BREAK on Escape",
+		.info = "Ignore the Escape key instead of sending BREAK to the emulated computer.",
+		.category_key = "controls",
 		.default_value = "On",
 	},
 	{
@@ -225,6 +232,9 @@ static const struct retro_core_option_value tape_loading_option_values[] = {
 	{ "Off", NULL },
 	{ NULL, NULL },
 };
+static const struct retro_core_option_value suppress_break_on_escape_option_values[] = {
+	{ "On", NULL }, { "Off", NULL }, { NULL, NULL },
+};
 static const struct retro_core_option_value paddle_controls_option_values[] = {
 	{ "Off", NULL }, { "On", NULL }, { NULL, NULL },
 };
@@ -354,6 +364,7 @@ static void initialize_core_options(void) {
 		ram_size_option_values,
 		cpu_option_values,
 		tape_loading_option_values,
+		suppress_break_on_escape_option_values,
 		paddle_controls_option_values,
 		paddle_speed_option_values,
 		tv_input_option_values,
@@ -555,6 +566,18 @@ bool libretro_options_fast_tape_loading(void) {
 	if (strcmp(value, "Off") == 0)
 		return false;
 	fprintf(stderr, "[xroar-libretro] Unknown Fast Tape Loading option '%s'; using On.\n",
+		value);
+	return true;
+}
+
+bool libretro_options_suppress_break_on_escape(void) {
+	const char *value = libretro_options_get("xroar_suppress_break_on_escape");
+	if (!value || strcmp(value, "On") == 0)
+		return true;
+	if (strcmp(value, "Off") == 0)
+		return false;
+	fprintf(stderr,
+		"[xroar-libretro] Unknown Suppress BREAK on Escape option '%s'; using On.\n",
 		value);
 	return true;
 }
