@@ -1,0 +1,45 @@
+# Performance Experiment Log
+
+Last updated: 2026-12-09
+
+This log records performance experiments that were rejected or did not show a
+reliable end-to-end benefit. It is not a list of retained optimizations:
+successful changes, including
+[`gime-border-fill-batch.patch`](patches/xroar/gime-border-fill-batch.patch),
+are intentionally excluded.
+
+Avoid repeating the same implementation on the same baseline and target unless
+there is new evidence, a changed workload/toolchain, or a materially different
+implementation to test. Small timing differences are not sufficient evidence
+by themselves.
+
+## Rejected or inconclusive experiments
+
+| Experiment | Evidence | Outcome |
+| --- | --- | --- |
+| TCC1014 pixel expansion with `memset` | Real-ROM testing showed no measurable gain. | Discarded; do not substitute bulk writes for scalar expansion without new evidence. |
+| Audio queue block-copy optimization | End-to-end real-ROM timing was effectively unchanged. | The implementation remains a local cleanup, but it is not a demonstrated FPS improvement. |
+| CoCo 3 cycle-budget branch hint | On 76 ROMs, control used 132.780 CPU seconds and the hinted build 132.648 seconds, about 0.10% faster. | Too small to distinguish from noise; discarded. |
+| GIME IRQ/FIRQ unchanged-store skipping | The 76-ROM run was 0.29% slower overall and the median title 0.24% slower. Earlier long pilots also regressed cycles by 0.80% to 2.40%, with about 1.3% more instructions. | Discarded; fewer stores did not offset the extra branch/work. |
+| Instruction-breakpoint search rewrite | Five-ROM pilot was 1.63% slower overall. | Discarded. |
+| `font_row` once-per-scanline caching | Full suite: cycles +0.045% overall and median title +0.136% slower, despite 0.169% fewer instructions. | Discarded; reduced instruction count did not improve execution time. |
+| Precomputed chroma-phase step | Paired 6,000-frame Arkanoid pilots were about 0.65% slower in cycles and 0.68% higher in instructions. | Discarded. |
+| Single-slot cartridge ROM read fast path | Full 76-ROM run reduced cycles only 0.1475% and instructions 0.0385%; the candidate was faster on 45/76 titles. | Too small and noisy to keep; discarded. |
+| Empty-event-queue fast path | Pilot was about 0.83% slower. | Discarded. Keep event ordering and timing intact. |
+| Branchless 5-bit composite black/white checks | Full 76-ROM run: cycles +0.6029% and median title +0.8719% slower, despite 0.2501% fewer instructions; only 30/76 titles were faster. A later Auto pilot also slowed CoCo 3 by about 1.6% in wall time. | Discarded; do not retry the same branchless rewrite without a new workload-specific hypothesis. |
+| GIME `cmask` hoisting prototypes | Results varied by version: full-suite cycle deltas of -0.743% and +0.289% were reported. The faster result had only 44/76 titles faster, instructions +0.0167%, and wide per-title variation. | Treat the early prototype results as inconclusive. The later mode-aware render-mode optimization is a separate retained change; benchmark the current version rather than reviving an old prototype. |
+| MC6847 scanline local counters | Auto-selected 76-ROM run: throughput +1.84% on CoCo and +4.63% on Dragon 32, but -2.45% on CoCo 3. | Rejected under the no-regression requirement, even though the changed MC6847 path is not used by CoCo 3. |
+| 6809 instruction-hook branch hint | Repeated 6,000-frame Auto pilots showed cycle deltas of -0.37% on CoCo, -0.14% on Dragon 32, and +0.71% on CoCo 3; no reliable gain. | Discarded before a full sweep. |
+| Event-queue branch hint | Full 76-ROM Auto run: throughput -1.32% on CoCo, +0.15% on CoCo 3, and +4.34% on Dragon 32. | Rejected because it regressed CoCo. |
+
+## Benchmark notes
+
+- The 76-ROM Auto set selected CoCo for 47 titles, CoCo 3 for 16, and Dragon 32
+  for 13. Confirm the selected machine from core logs for both variants.
+- A prior CoCo 3-only benchmark does not establish that a shared-path change is
+  safe for Auto. Use Auto and check each machine group separately.
+- For uncapped RetroArch tests, explicitly activate fast-forward and verify it
+  took effect; disabling sync alone is not sufficient. Alternate control and
+  candidate order and reject runs that appear capped.
+- XRoar experiments belong in external patches applied to the staged build
+  copy; keep the `xroar` submodule clean.

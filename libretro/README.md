@@ -46,6 +46,9 @@ use a different copy.
 
 ## Profiling and regression tests
 
+Before repeating a previously tested optimization, consult the
+[performance experiment log](../PERFORMANCE_EXPERIMENTS.md).
+
 On Linux, profile a repeatable frontend session with `perf stat`:
 
 ```sh
