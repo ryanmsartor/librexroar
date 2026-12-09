@@ -10,12 +10,85 @@
 #include "src/events.h"
 #include "src/fs.h"
 #include "src/joystick.h"
+#include "src/machine.h"
 #include "src/module.h"
 #include "src/rom.h"
 #include "src/ui.h"
 #include "src/xroar.h"
 
 static bool initialized;
+static retro_environment_t environ_cb;
+
+static void notify_auto_machine_selection(bool automatic, bool determined) {
+	if (!automatic)
+		return;
+
+	const char *option = libretro_options_get("xroar_auto_machine_selection_popups");
+	if (!option)
+		option = "only on failure";
+
+	bool show = false;
+	if (strcmp(option, "off") == 0) {
+		return;
+	} else if (strcmp(option, "always") == 0) {
+		show = true;
+	} else if (strcmp(option, "only on failure") == 0) {
+		show = !determined;
+	} else {
+		fprintf(stderr,
+			"[xroar-libretro] Unknown Auto machine selection pop-ups option '%s'; using only on failure.\n",
+			option);
+		show = !determined;
+	}
+	if (!show)
+		return;
+
+	const char *machine = xroar.machine_config ?
+		xroar.machine_config->description : NULL;
+	if (!machine || !*machine) {
+		fprintf(stderr,
+			"[xroar-libretro] Cannot report automatic machine selection: machine description is unavailable.\n");
+		return;
+	}
+
+	char message[192];
+	int length;
+	if (determined) {
+		length = snprintf(message, sizeof(message),
+				  "Auto-selected machine: %s.", machine);
+	} else {
+		length = snprintf(message, sizeof(message),
+				  "Machine could not be determined; falling back to %s.",
+				  machine);
+	}
+	if (length < 0 || (size_t)length >= sizeof(message)) {
+		fprintf(stderr,
+			"[xroar-libretro] Cannot report automatic machine selection: message is too long.\n");
+		return;
+	}
+
+	if (!environ_cb)
+		return;
+	struct retro_message_ext extended_message = {
+		.msg = message,
+		.duration = 5000,
+		.priority = 1,
+		.level = RETRO_LOG_INFO,
+		.target = RETRO_MESSAGE_TARGET_OSD,
+		.type = RETRO_MESSAGE_TYPE_NOTIFICATION,
+	};
+	if (environ_cb(RETRO_ENVIRONMENT_SET_MESSAGE_EXT, &extended_message))
+		return;
+
+	struct retro_message legacy_message = {
+		.msg = message,
+		.frames = 250,
+	};
+	if (!environ_cb(RETRO_ENVIRONMENT_SET_MESSAGE, &legacy_message))
+		fprintf(stderr,
+			"[xroar-libretro] Frontend does not support on-screen machine-selection notifications: %s\n",
+			message);
+}
 
 static bool detect_machine(const char *path, char *machine, size_t machine_size) {
 	FILE *file = fopen(path, "rb");
@@ -56,6 +129,7 @@ static bool detect_machine(const char *path, char *machine, size_t machine_size)
 }
 
 void retro_set_environment(retro_environment_t cb) {
+	environ_cb = cb;
 	libretro_options_set_environment(cb);
 	libretro_input_set_environment(cb);
 	libretro_video_set_environment(cb);
@@ -136,9 +210,11 @@ bool retro_load_game(const struct retro_game_info *game) {
 	libretro_input_read_options();
 	char detected_machine[32];
 	const char *machine = libretro_options_selected_machine();
+	bool automatic_machine = machine == NULL;
 	if (!machine && detect_machine(game->path, detected_machine,
 				       sizeof(detected_machine)))
 		machine = detected_machine;
+	bool machine_determined = machine != NULL;
 	const char *ram_size = libretro_options_ram_size(machine);
 	const char *cpu = libretro_options_cpu(machine);
 
@@ -202,6 +278,7 @@ bool retro_load_game(const struct retro_game_info *game) {
 		return false;
 	xroar_init_finish();
 	initialized = true;
+	notify_auto_machine_selection(automatic_machine, machine_determined);
 	libretro_input_set_active(true);
 	libretro_video_content_loaded();
 	libretro_audio_attach(xroar.ao_interface);

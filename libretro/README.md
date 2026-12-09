@@ -9,6 +9,10 @@ defaults to Auto, which uses XRoar's ROM metadata to select the required machine
 for recognized ROM cartridges. Unrecognized images fall back to XRoar's first
 working profile based on available system ROMs. Select a specific machine to
 override automatic selection; changing the option takes effect when content is
+next loaded. **Auto machine selection pop-ups** defaults to **only on failure**,
+which reports when the machine cannot be determined and names the fallback.
+Choose **off** to suppress these notices or **always** to also report successful
+automatic selections. The notification setting takes effect when content is
 next loaded.
 
 The **TV & Picture** core-option category controls XRoar's video signal and

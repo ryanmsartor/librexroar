@@ -5,7 +5,7 @@
 
 #include "libretro_internal.h"
 
-#define CORE_BASE_OPTION_COUNT 13
+#define CORE_BASE_OPTION_COUNT 14
 #define CORE_OPTION_COUNT (CORE_BASE_OPTION_COUNT + LIBRETRO_INPUT_TARGET_COUNT + \
 			   LIBRETRO_ANALOG_STICK_COUNT)
 #define TUNING_VALUE_COUNT 21
@@ -30,6 +30,13 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 		.info = "Auto selects a machine from recognized ROM metadata.",
 		.category_key = "machine",
 		.default_value = "Auto",
+	},
+	{
+		.key = "xroar_auto_machine_selection_popups",
+		.desc = "Auto machine selection pop-ups",
+		.info = "Only on failure reports when the machine cannot be determined and the fallback; Always also reports successful automatic selections.",
+		.category_key = "machine",
+		.default_value = "only on failure",
 	},
 	{
 		.key = "xroar_ram_size",
@@ -188,6 +195,12 @@ static const struct retro_core_option_value machine_option_values[] = {
 	{ "MC-10", NULL },
 	{ NULL, NULL },
 };
+static const struct retro_core_option_value machine_popup_option_values[] = {
+	{ "only on failure", NULL },
+	{ "off", NULL },
+	{ "always", NULL },
+	{ NULL, NULL },
+};
 static const struct retro_core_option_value ram_size_option_values[] = {
 	{ "Auto", NULL },
 	{ "2 KB (MC-10)", NULL },
@@ -337,6 +350,7 @@ static void initialize_core_options(void) {
 
 	const struct retro_core_option_value *option_values[CORE_OPTION_COUNT] = {
 		machine_option_values,
+		machine_popup_option_values,
 		ram_size_option_values,
 		cpu_option_values,
 		tape_loading_option_values,
