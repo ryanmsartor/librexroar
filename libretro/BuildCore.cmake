@@ -77,7 +77,8 @@ foreach(source IN LISTS LIBRETRO_SOURCES)
 endforeach()
 
 execute_process(
-	COMMAND "${C_COMPILER}" -shared -o "${OUTPUT_FILE}"
+	COMMAND "${C_COMPILER}" ${C_COMPILER_FLAGS_LIST}
+		-shared -o "${OUTPUT_FILE}"
 		${ADAPTER_OBJECTS} ${XROAR_OBJECTS}
 		"${XROAR_BUILD_DIR}/portalib/libporta.a" -lm
 	RESULT_VARIABLE LINK_RESULT)

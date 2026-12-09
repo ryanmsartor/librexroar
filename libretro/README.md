@@ -32,7 +32,7 @@ Build from the repository root with CMake:
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG"
+  -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG -flto"
 cmake --build build --target xroar_libretro
 ```
 
