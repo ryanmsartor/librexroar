@@ -136,6 +136,8 @@ bool retro_load_game(const struct retro_game_info *game) {
 	if (!machine && detect_machine(game->path, detected_machine,
 				       sizeof(detected_machine)))
 		machine = detected_machine;
+	const char *ram_size = libretro_options_ram_size(machine);
+	const char *cpu = libretro_options_cpu(machine);
 
 	const char *system_dir = libretro_options_system_directory();
 
@@ -150,6 +152,14 @@ bool retro_load_game(const struct retro_game_info *game) {
 	if (machine) {
 		argv[argc++] = "-machine";
 		argv[argc++] = (char *)machine;
+	}
+	if (cpu) {
+		argv[argc++] = "-machine-cpu";
+		argv[argc++] = (char *)cpu;
+	}
+	if (ram_size) {
+		argv[argc++] = "-ram";
+		argv[argc++] = (char *)ram_size;
 	}
 	/* XRoar applies pending axis/button specs when the next -joy is parsed. */
 	argv[argc++] = "-joy";

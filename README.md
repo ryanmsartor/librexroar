@@ -23,6 +23,11 @@ nudge the paddle at the selected **Paddle Speed**; left-stick horizontal
 deflection adjusts the nudge speed. To nudge with keyboard keys, bind them to
 Joypad Left/Right in RetroArch's Port 1 Controls.
 
+In Core Options > Machine, **Auto** selects a machine from recognized ROM
+metadata and uses that profile's default RAM and CPU. Hardware overrides apply
+when content is loaded. Use **RAM Size** and **CPU Type** to override them;
+unsupported RAM sizes are ignored with a warning.
+
 ## Sources and licenses
 
 - [XRoar](https://www.6809.org.uk/git/xroar.git) — GPL-3.0-or-later ([license](xroar/COPYING.GPL)); some included components use LGPL-3.0-or-later ([license](xroar/COPYING.LGPL)).
