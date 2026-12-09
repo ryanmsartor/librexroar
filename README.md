@@ -1,5 +1,5 @@
-# LibreXRoar
-A libretro port of the xroar project
+# LibReXRoar
+A libretro port of the XRoar project
 
 ## Default Controls
 

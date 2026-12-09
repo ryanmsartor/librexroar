@@ -152,14 +152,14 @@ jobs:
           cp libretro/librexroar_libretro.info output/info/
           cp LICENSE xroar/COPYING.GPL xroar/COPYING.LGPL output/
           cd output
-          zip -9 -r ../xroar_libretro.zip \
+          zip -9 -r ../librexroar_libretro.zip \
             cores/ cores64/ info/ LICENSE COPYING.GPL COPYING.LGPL
 
       - name: Upload Spruce core package
         uses: actions/upload-artifact@v4
         with:
-          name: xroar-libretro
-          path: xroar_libretro.zip
+          name: librexroar-libretro
+          path: librexroar_libretro.zip
           if-no-files-found: error
 
   create-prerelease:
@@ -183,7 +183,7 @@ jobs:
       - name: Download built package
         uses: actions/download-artifact@v4
         with:
-          name: xroar-libretro
+          name: librexroar-libretro
 
       - name: Publish or replace prerelease
         env:
@@ -212,9 +212,9 @@ jobs:
               --title "$title" \
               --notes "Spruce-compatible ARMHF and ARM64 XRoar libretro cores built from commit $SOURCE_SHA. Source and license are available at this tag."
           fi
-          gh release upload "$RELEASE_TAG" xroar_libretro.zip --clobber
+          gh release upload "$RELEASE_TAG" librexroar_libretro.zip --clobber
           assets=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
-          if ! grep -Fxq xroar_libretro.zip <<< "$assets"; then
-            echo "::error::Release $RELEASE_TAG is missing xroar_libretro.zip"
+          if ! grep -Fxq librexroar_libretro.zip <<< "$assets"; then
+            echo "::error::Release $RELEASE_TAG is missing librexroar_libretro.zip"
             exit 1
           fi
