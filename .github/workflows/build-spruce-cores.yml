@@ -26,13 +26,20 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      source_sha: ${{ steps.source.outputs.sha }}
     env:
       RELEASE_TAG: ${{ inputs.release_tag }}
     steps:
       - name: Check out source and XRoar
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event_name == 'pull_request' && github.sha || 'main' }}
           submodules: false
+
+      - name: Record source commit
+        id: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Check out XRoar submodule
         run: git submodule update --init --recursive
@@ -42,6 +49,10 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$RELEASE_TAG"
+          if test "$RELEASE_TAG" = "ci-cd"; then
+            echo "::error::The ci-cd tag is reserved for automatic main-branch builds"
+            exit 1
+          fi
           git check-ref-format "refs/tags/$RELEASE_TAG"
 
       - name: Download Spruce toolchains
@@ -150,18 +161,21 @@ jobs:
           if-no-files-found: error
 
   create-prerelease:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
-      RELEASE_TAG: ${{ inputs.release_tag }}
-      RELEASE_NAME: ${{ inputs.release_name }}
+      RELEASE_TAG: ${{ github.event_name == 'push' && 'ci-cd' || inputs.release_tag }}
+      RELEASE_NAME: ${{ github.event_name == 'push' && 'CI/CD' || inputs.release_name }}
+      SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
+      IS_AUTOMATIC: ${{ github.event_name == 'push' }}
     steps:
-      - name: Check out requested source
+      - name: Check out main branch
         uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
 
       - name: Download built package
@@ -169,23 +183,36 @@ jobs:
         with:
           name: xroar-libretro-spruce
 
-      - name: Create or replace draft prerelease
+      - name: Publish or replace prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           title=${RELEASE_NAME:-$RELEASE_TAG}
 
-          # An invoked release build is authoritative for its requested tag.
+          git fetch origin "$SOURCE_SHA"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release delete "$RELEASE_TAG" --yes
           fi
-          git tag --force "$RELEASE_TAG" "$GITHUB_SHA"
+          git tag --force "$RELEASE_TAG" "$SOURCE_SHA"
           git push origin "refs/tags/$RELEASE_TAG" --force
 
-          gh release create "$RELEASE_TAG" \
-            --verify-tag \
-            --draft \
-            --title "$title" \
-            --notes "Spruce-compatible ARMHF and ARM64 XRoar libretro cores built from commit $GITHUB_SHA. Source and license are available at this tag."
+          if [[ "$IS_AUTOMATIC" == "true" ]]; then
+            gh release create "$RELEASE_TAG" \
+              --verify-tag \
+              --prerelease \
+              --title "$title" \
+              --notes "Latest automatic Spruce-compatible ARMHF and ARM64 XRoar libretro cores built from main commit $SOURCE_SHA. Source and license are available at this tag."
+          else
+            gh release create "$RELEASE_TAG" \
+              --verify-tag \
+              --draft \
+              --title "$title" \
+              --notes "Spruce-compatible ARMHF and ARM64 XRoar libretro cores built from commit $SOURCE_SHA. Source and license are available at this tag."
+          fi
           gh release upload "$RELEASE_TAG" xroar_libretro_spruce.zip --clobber
+          assets=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
+          if ! grep -Fxq xroar_libretro_spruce.zip <<< "$assets"; then
+            echo "::error::Release $RELEASE_TAG is missing xroar_libretro_spruce.zip"
+            exit 1
+          fi
