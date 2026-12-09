@@ -1,0 +1,10 @@
+--- a/src/mc6883.c
++++ b/src/mc6883.c
+@@ -443,6 +443,6 @@
+ 	bool is_8xxx = ((A >> 13) & 0x7) == 0x4;
+ 	bool is_Axxx = ((A >> 13) & 0x7) == 0x5;
+ 	bool is_Cxxx = ((A >> 14) & 0x3) == 0x3 && !is_FFxx;
+-	bool is_upper_32K = is_8xxx || is_Axxx || is_Cxxx;
++	bool is_upper_32K = (A & 0x8000) && !is_FFxx;
+ 
+ 	bool is_RAM = !(A & 0x8000) || (sam->TY && !is_FFxx);
