@@ -16,7 +16,8 @@ set(XROAR_UPSTREAM_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/xroar")
 set(XROAR_SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/xroar-src")
 set(XROAR_PATCHES
 	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/scanline-pixel-counter.patch"
-	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-resolution-loop-hoist.patch")
+	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-resolution-loop-hoist.patch"
+	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-border-fill-batch.patch")
 set(XROAR_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/xroar-build")
 set(XROAR_CONFIGURE_HOST "" CACHE STRING
 	"Autoconf host triplet when cross-compiling XRoar")

@@ -1,0 +1,52 @@
+--- a/src/tcc1014/tcc1014.c
++++ b/src/tcc1014/tcc1014.c
+@@ -1306,10 +1306,16 @@
+ 	// Left border
+-	while (npixels < gime->horizontal.tHS_AA) {
+-		*(pixel++) = gime->border_colour;
+-		*(pixel++) = gime->border_colour;
+-		npixels += 2;
+-		if (npixels >= beam_to) {
+-			gime->horizontal.npixels = npixels;
+-			return;
+-		}
++	if (npixels < gime->horizontal.tHS_AA) {
++		unsigned border_pixels = gime->horizontal.tHS_AA - npixels;
++		unsigned beam_pixels = beam_to - npixels;
++		if (border_pixels > beam_pixels) {
++			border_pixels = beam_pixels;
++		}
++		border_pixels = (border_pixels + 1) & ~1u;
++		memset(pixel, gime->border_colour, border_pixels);
++		pixel += border_pixels;
++		npixels += border_pixels;
++		if (npixels >= beam_to) {
++			gime->horizontal.npixels = npixels;
++			return;
++		}
+ 	}
+@@ -1536,10 +1542,16 @@
+ 	// Right border
+-	while (npixels < gime->horizontal.tHS_FP) {
+-		*(pixel++) = gime->border_colour;
+-		*(pixel++) = gime->border_colour;
+-		npixels += 2;
+-		if (npixels >= beam_to) {
+-			gime->horizontal.npixels = npixels;
+-			return;
+-		}
++	if (npixels < gime->horizontal.tHS_FP) {
++		unsigned border_pixels = gime->horizontal.tHS_FP - npixels;
++		unsigned beam_pixels = beam_to - npixels;
++		if (border_pixels > beam_pixels) {
++			border_pixels = beam_pixels;
++		}
++		border_pixels = (border_pixels + 1) & ~1u;
++		memset(pixel, gime->border_colour, border_pixels);
++		pixel += border_pixels;
++		npixels += border_pixels;
++		if (npixels >= beam_to) {
++			gime->horizontal.npixels = npixels;
++			return;
++		}
+ 	}
