@@ -4,7 +4,7 @@
 
 #include <stdint.h>
 
-#if defined(__aarch64__) && defined(__ARM_NEON) && !defined(LIBRETRO_OSK_BLEND_SCALAR)
+#if defined(__ARM_NEON) && !defined(LIBRETRO_OSK_BLEND_SCALAR)
 #include <arm_neon.h>
 #define LIBRETRO_OSK_BLEND_NEON 1
 #endif
