@@ -129,6 +129,7 @@ static bool suppress_break_on_escape = true;
 static int32_t paddle_control_position[JOYSTICK_NUM_PORTS];
 static int32_t paddle_control_speed = 1024;
 static bool onscreen_keyboard_visible;
+static unsigned onscreen_keyboard_opacity = 100;
 static bool onscreen_keyboard_toggle_was_pressed;
 static bool onscreen_keyboard_a_was_pressed;
 static bool onscreen_keyboard_key_held;
@@ -473,6 +474,14 @@ void libretro_input_init(void) {
 
 void libretro_input_read_options(void) {
 	libretro_options_read_paddle(&paddle_controls_enabled, &paddle_control_speed);
+	const char *opacity = libretro_options_get("xroar_osk_opacity");
+	onscreen_keyboard_opacity = 100;
+	if (opacity) {
+		if (strcmp(opacity, "20%") == 0) onscreen_keyboard_opacity = 20;
+		else if (strcmp(opacity, "40%") == 0) onscreen_keyboard_opacity = 40;
+		else if (strcmp(opacity, "60%") == 0) onscreen_keyboard_opacity = 60;
+		else if (strcmp(opacity, "80%") == 0) onscreen_keyboard_opacity = 80;
+	}
 	bool suppress_escape = libretro_options_suppress_break_on_escape();
 	if (suppress_escape && !suppress_break_on_escape) {
 		struct keyboard_interface *keyboard = xroar.keyboard_interface;
@@ -970,12 +979,26 @@ static void osk_text(uint32_t *frame, unsigned width, unsigned height,
 void libretro_input_draw_overlay(uint32_t *frame, unsigned width, unsigned height) {
 	if (!onscreen_keyboard_visible || width < 180 || height < 150)
 		return;
-	const unsigned margin = 6, gap = 2, tile_height = 29;
+	enum { margin = 6, gap = 2, tile_height = 29,
+	       overlay_max_height = 25 + 5 * tile_height + 4 * gap + 2 * margin };
 	unsigned tile_width = (width - 2 * margin - 9 * gap) / 10;
 	if (tile_width < 10)
 		return;
 	unsigned panel_height = 25 + 5 * tile_height + 4 * gap + margin;
 	unsigned panel_y = height > panel_height + margin ? height - panel_height - margin : 0;
+	unsigned overlay_height = panel_height + margin;
+	if (overlay_height > height - panel_y)
+		overlay_height = height - panel_y;
+	uint32_t *destination = frame;
+	unsigned destination_y = panel_y;
+	/* Draw the complete keyboard first so overlapping elements have the same opacity. */
+	static uint32_t overlay[LIBRETRO_VIDEO_MAX_WIDTH * overlay_max_height];
+	bool blend = onscreen_keyboard_opacity < 100 && width <= LIBRETRO_VIDEO_MAX_WIDTH;
+	if (blend) {
+		frame = overlay;
+		height = overlay_height;
+		panel_y = 0;
+	}
 	osk_fill(frame, width, height, 0, panel_y, width, panel_height + margin, 0xff101820);
 	osk_text(frame, width, height, margin + 3, panel_y + 7,
 		 "D PAD MOVE A TYPE TOGGLE CLOSE", 0xffffffff);
@@ -998,6 +1021,22 @@ void libretro_input_draw_overlay(uint32_t *frame, unsigned width, unsigned heigh
 				(tile_width - label_width) / 2 : 1);
 			osk_text(frame, width, height, label_x, y + (tile_height - 10) / 2,
 				 label, 0xffffffff);
+		}
+	}
+	if (blend) {
+		unsigned alpha = onscreen_keyboard_opacity;
+		for (unsigned y = 0; y < overlay_height; ++y) {
+			uint32_t *dst = destination + (destination_y + y) * width;
+			const uint32_t *src = overlay + y * width;
+			for (unsigned x = 0; x < width; ++x) {
+				uint32_t pixel = 0xff000000;
+				for (unsigned shift = 0; shift < 24; shift += 8) {
+					unsigned foreground = (src[x] >> shift) & 0xff;
+					unsigned background = (dst[x] >> shift) & 0xff;
+					pixel |= ((foreground * alpha + background * (100 - alpha)) / 100) << shift;
+				}
+				dst[x] = pixel;
+			}
 		}
 	}
 }

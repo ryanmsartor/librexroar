@@ -39,6 +39,8 @@ static char smoke_d64_1_path[4096];
 static char smoke_d64_2_path[4096];
 static bool smoke_auto_machine = false;
 static const char *smoke_dos_cart = "BASIC";
+static const char *smoke_osk_opacity;
+static bool smoke_toggle_osk;
 
 static void smoke_cleanup(void) {
 	if (smoke_d64_1_path[0]) {
@@ -88,7 +90,9 @@ static bool smoke_environment(unsigned command, void *data) {
 		if (!data)
 			return false;
 		struct retro_variable *variable = data;
-		if (strcmp(variable->key, "xroar_machine") == 0)
+		if (strcmp(variable->key, "xroar_osk_opacity") == 0)
+			variable->value = smoke_osk_opacity;
+		else if (strcmp(variable->key, "xroar_machine") == 0)
 			variable->value = smoke_auto_machine ? "Auto" : "Dragon 64";
 		else if (strcmp(variable->key, "xroar_ram_size") == 0)
 			variable->value = "Auto";
@@ -171,11 +175,9 @@ static void smoke_input_poll(void) {
 
 static int16_t smoke_input_state(unsigned port, unsigned device,
 				 unsigned index, unsigned id) {
-	(void)port;
-	(void)device;
 	(void)index;
-	(void)id;
-	return 0;
+	return smoke_toggle_osk && port == 0 && device == RETRO_DEVICE_JOYPAD &&
+		id == RETRO_DEVICE_ID_JOYPAD_SELECT;
 }
 
 int main(int argc, char **argv) {
@@ -266,6 +268,8 @@ int main(int argc, char **argv) {
 	retro_get_region_fn get_region;
 	retro_get_memory_data_fn get_memory_data;
 	retro_get_memory_size_fn get_memory_size;
+	void (*draw_overlay)(uint32_t *, unsigned, unsigned);
+	void (*read_input_options)(void);
 
 	REQUIRE_SYMBOL(handle, retro_set_environment, set_environment);
 	REQUIRE_SYMBOL(handle, retro_set_video_refresh, set_video_refresh);
@@ -290,6 +294,8 @@ int main(int argc, char **argv) {
 	REQUIRE_SYMBOL(handle, retro_get_region, get_region);
 	REQUIRE_SYMBOL(handle, retro_get_memory_data, get_memory_data);
 	REQUIRE_SYMBOL(handle, retro_get_memory_size, get_memory_size);
+	REQUIRE_SYMBOL(handle, libretro_input_draw_overlay, draw_overlay);
+	REQUIRE_SYMBOL(handle, libretro_input_read_options, read_input_options);
 
 	set_environment(smoke_environment);
 	set_video_refresh(smoke_video_refresh);
@@ -376,6 +382,49 @@ disk_smoke_complete:
 		dlclose(handle);
 		return 1;
 	}
+	/* Composite onto a known background, including the overlapping key and panel. */
+	enum { test_width = 200, test_height = 200 };
+	uint32_t opaque[test_width * test_height];
+	uint32_t blended[test_width * test_height];
+	const uint32_t background = 0xff6496c8;
+	const char *opacity_options[] = { "20%", "40%", "60%", "80%", "100%" };
+	smoke_toggle_osk = true;
+	run();
+	smoke_toggle_osk = false;
+	run();
+	for (unsigned i = 0; i < test_width * test_height; ++i)
+		opaque[i] = background;
+	draw_overlay(opaque, test_width, test_height);
+	if (opaque[0] != background || opaque[11 * test_width] != 0xff101820 ||
+	    opaque[36 * test_width + 7] != 0xffd08030) {
+		fprintf(stderr, "opaque on-screen keyboard did not render as expected\n");
+		return 1;
+	}
+	for (unsigned option = 0; option < 5; ++option) {
+		smoke_osk_opacity = opacity_options[option];
+		read_input_options();
+		for (unsigned i = 0; i < test_width * test_height; ++i)
+			blended[i] = background;
+		draw_overlay(blended, test_width, test_height);
+		unsigned alpha = (option + 1) * 20;
+		for (unsigned i = 0; i < test_width * test_height; ++i) {
+			uint32_t expected = 0xff000000;
+			for (unsigned shift = 0; shift < 24; shift += 8)
+				expected |= ((((opaque[i] >> shift) & 255) * alpha +
+					      ((background >> shift) & 255) * (100 - alpha)) / 100) << shift;
+			if (blended[i] != expected) {
+				fprintf(stderr, "OSK %s mismatch at pixel %u: %08x != %08x\n",
+					opacity_options[option], i, blended[i], expected);
+				return 1;
+			}
+		}
+	}
+	smoke_osk_opacity = NULL;
+	read_input_options();
+	smoke_toggle_osk = true;
+	run();
+	smoke_toggle_osk = false;
+	run();
 	for (unsigned frame = 0; frame < 120; ++frame)
 		run();
 

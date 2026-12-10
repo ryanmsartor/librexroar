@@ -7,7 +7,7 @@
 
 #include "libretro_internal.h"
 
-#define CORE_BASE_OPTION_COUNT 31
+#define CORE_BASE_OPTION_COUNT 32
 #define CORE_OPTION_COUNT (CORE_BASE_OPTION_COUNT + LIBRETRO_INPUT_TARGET_COUNT + \
 			   LIBRETRO_ANALOG_STICK_COUNT)
 #define TUNING_VALUE_COUNT 21
@@ -174,6 +174,13 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 		.info = "Controls libretro output queue depth. Reload content to apply.",
 		.category_key = "media",
 		.default_value = "Normal",
+	},
+	{
+		.key = "xroar_osk_opacity",
+		.desc = "On-Screen Keyboard Opacity",
+		.info = "Set the opacity of the on-screen keyboard.",
+		.category_key = "controls",
+		.default_value = "100%",
 	},
 	{
 		.key = "xroar_suppress_break_on_escape",
@@ -452,6 +459,10 @@ static const struct retro_core_option_value audio_latency_option_values[] = {
 static const struct retro_core_option_value suppress_break_on_escape_option_values[] = {
 	{ "On", NULL }, { "Off", NULL }, { NULL, NULL },
 };
+static const struct retro_core_option_value osk_opacity_option_values[] = {
+	{ "20%", NULL }, { "40%", NULL }, { "60%", NULL },
+	{ "80%", NULL }, { "100%", NULL }, { NULL, NULL },
+};
 static const struct retro_core_option_value paddle_controls_option_values[] = {
 	{ "Off", NULL }, { "On", NULL }, { NULL, NULL },
 };
@@ -613,6 +624,7 @@ static void initialize_core_options(void) {
 		disk_auto_sd_option_values,
 		audio_channels_option_values,
 		audio_latency_option_values,
+		osk_opacity_option_values,
 		suppress_break_on_escape_option_values,
 		paddle_controls_option_values,
 		paddle_speed_option_values,
