@@ -792,9 +792,14 @@ static void update_paddle_controls(void) {
 		}
 		int32_t magnitude = analog_x < 0 ? -(int32_t)analog_x : analog_x;
 		int32_t delta;
-		if (magnitude > 8192) {
-			int32_t analog_speed = (magnitude - 8192) * paddle_control_speed /
-				(32768 - 8192);
+		const int32_t deadzone = 3277;
+		if (magnitude > deadzone) {
+			int32_t travel = magnitude - deadzone;
+			int32_t range = 32768 - deadzone;
+			/* Blend linear and quadratic responses for finer control near center. */
+			int32_t curved_travel = (travel + travel * travel / range) / 2;
+			int32_t analog_speed = curved_travel * paddle_control_speed * 5 /
+				(range * 4);
 			delta = analog_x < 0 ? -analog_speed : analog_speed;
 		} else {
 			int32_t direction = (int32_t)right - (int32_t)left;
