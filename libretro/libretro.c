@@ -515,6 +515,8 @@ static bool start_xroar(const char *machine, bool no_game,
 		return false;
 	xroar_init_finish();
 	initialized = true;
+	ui_update_state(-1, ui_tag_frameskip,
+			(int)libretro_options_frameskip(), NULL);
 	libretro_input_set_active(true);
 	libretro_video_content_loaded();
 	if (!no_game && disk_base_path)
@@ -612,6 +614,8 @@ void retro_run(void) {
 		libretro_input_read_options();
 		libretro_video_apply_options();
 		libretro_disk_apply_options();
+		ui_update_state(-1, ui_tag_frameskip,
+				(int)libretro_options_frameskip(), NULL);
 		ui_update_state(-1, ui_tag_tape_flag_pad_auto,
 				libretro_options_tape_pad_auto(), NULL);
 		ui_update_state(-1, ui_tag_tape_flag_rewrite,
@@ -619,6 +623,7 @@ void retro_run(void) {
 	}
 	libretro_input_run();
 	unsigned frame_rate = libretro_video_frame_rate();
+	libretro_video_begin_frame();
 	xroar_run((int)(EVENT_TICK_RATE / frame_rate));
 	libretro_video_present();
 	libretro_audio_run(frame_rate);

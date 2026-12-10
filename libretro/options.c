@@ -7,7 +7,7 @@
 
 #include "libretro_internal.h"
 
-#define CORE_BASE_OPTION_COUNT 33
+#define CORE_BASE_OPTION_COUNT 34
 #define CORE_OPTION_COUNT (CORE_BASE_OPTION_COUNT + LIBRETRO_INPUT_TARGET_COUNT + \
 			   LIBRETRO_ANALOG_STICK_COUNT)
 #define TUNING_VALUE_COUNT 21
@@ -23,6 +23,7 @@ static struct retro_core_option_v2_category core_option_categories[] = {
 	{ "controls", "Controls", "Configure how RetroPad inputs control the emulated machine." },
 	{ "media", "Media", "Configure tape and disk image loading behavior." },
 	{ "tv_picture", "TV & Picture", "Configure XRoar's video signal and image." },
+	{ "performance", "Performance", "Configure video rendering workload." },
 	{ NULL, NULL, NULL },
 };
 
@@ -266,6 +267,13 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 		.category_key = "tv_picture",
 		.default_value = "0",
 	},
+	{
+		.key = "xroar_frameskip",
+		.desc = "Frameskip",
+		.info = "Skips video rendering for the selected number of frames between rendered frames. This can reduce video-rendering workload.",
+		.category_key = "performance",
+		.default_value = "0",
+	},
 #define INPUT_OPTION(button, label, default_action) \
 	{ \
 		.key = "xroar_input_" #button, \
@@ -469,6 +477,10 @@ static const struct retro_core_option_value audio_latency_option_values[] = {
 static const struct retro_core_option_value suppress_break_on_escape_option_values[] = {
 	{ "On", NULL }, { "Off", NULL }, { NULL, NULL },
 };
+static const struct retro_core_option_value frameskip_option_values[] = {
+	{ "0", NULL }, { "1", NULL }, { "2", NULL },
+	{ "3", NULL }, { "4", NULL }, { "5", NULL }, { NULL, NULL },
+};
 static const struct retro_core_option_value osk_opacity_option_values[] = {
 	{ "20%", NULL }, { "40%", NULL }, { "60%", NULL },
 	{ "80%", NULL }, { "100%", NULL }, { NULL, NULL },
@@ -647,6 +659,7 @@ static void initialize_core_options(void) {
 		tuning_option_values,
 		tuning_option_values,
 		hue_option_values,
+		frameskip_option_values,
 	};
 	const struct retro_core_option_value *input_action_values =
 		libretro_input_action_values();
@@ -1134,6 +1147,22 @@ bool libretro_options_suppress_break_on_escape(void) {
 		"[xroar-libretro] Unknown Suppress BREAK on Escape option '%s'; using On.\n",
 		value);
 	return true;
+}
+
+unsigned libretro_options_frameskip(void) {
+	const char *value = libretro_options_get("xroar_frameskip");
+	if (!value)
+		return 0;
+	char *end = NULL;
+	errno = 0;
+	unsigned long parsed = strtoul(value, &end, 10);
+	if (errno || end == value || *end != '\0' || parsed > 5) {
+		fprintf(stderr,
+			"[xroar-libretro] Invalid Frameskip option '%s'; using 0.\n",
+			value);
+		return 0;
+	}
+	return (unsigned)parsed;
 }
 
 void libretro_options_read_paddle(bool *enabled, int32_t *speed) {

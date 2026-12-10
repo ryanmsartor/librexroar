@@ -42,6 +42,10 @@ static char smoke_d64_2_path[4096];
 static bool smoke_auto_machine = false;
 static const char *smoke_dos_cart = "BASIC";
 static const char *smoke_osk_opacity;
+static const char *smoke_frameskip = "1";
+static unsigned smoke_video_frames;
+static unsigned smoke_video_duplicates;
+static bool smoke_options_updated;
 static bool smoke_toggle_osk;
 static unsigned smoke_joypad_buttons;
 static bool smoke_tape_output;
@@ -112,6 +116,8 @@ static bool smoke_environment(unsigned command, void *data) {
 			variable->value = smoke_tape_output ? "On" : "Off";
 		else if (strcmp(variable->key, "xroar_osk_opacity") == 0)
 			variable->value = smoke_osk_opacity;
+		else if (strcmp(variable->key, "xroar_frameskip") == 0)
+			variable->value = smoke_frameskip;
 		else if (strcmp(variable->key, "xroar_machine") == 0)
 			variable->value = smoke_auto_machine ? "Auto" : "Dragon 64";
 		else if (strcmp(variable->key, "xroar_ram_size") == 0)
@@ -156,8 +162,10 @@ static bool smoke_environment(unsigned command, void *data) {
 			variable->value = NULL;
 		return variable->value != NULL;
 	case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
-		if (data)
-			*(bool *)data = false;
+		if (data) {
+			*(bool *)data = smoke_options_updated;
+			smoke_options_updated = false;
+		}
 		return true;
 	case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
 		if (data)
@@ -174,7 +182,10 @@ static bool smoke_environment(unsigned command, void *data) {
 
 static void smoke_video_refresh(const void *data, unsigned width,
 				unsigned height, size_t pitch) {
-	(void)data;
+	if (data)
+		smoke_video_frames++;
+	else
+		smoke_video_duplicates++;
 	(void)width;
 	(void)height;
 	(void)pitch;
@@ -468,6 +479,35 @@ disk_smoke_complete:
 		fprintf(stderr, "retro_load_game(NULL) did not start no-game mode\n");
 		deinit();
 		dlclose(handle);
+		return 1;
+	}
+	for (unsigned i = 0; i < 10; ++i)
+		run();
+	if (smoke_video_duplicates < 4 || smoke_video_duplicates > 6 ||
+	    smoke_video_frames < 4) {
+		fprintf(stderr, "frameskip 1 produced %u rendered and %u duplicate frames\n",
+			smoke_video_frames, smoke_video_duplicates);
+		return 1;
+	}
+	smoke_frameskip = "5";
+	smoke_options_updated = true;
+	smoke_video_duplicates = 0;
+	smoke_video_frames = 0;
+	for (unsigned i = 0; i < 30; ++i)
+		run();
+	if (smoke_video_duplicates < 24 || smoke_video_duplicates > 26 ||
+	    smoke_video_frames < 4) {
+		fprintf(stderr, "frameskip 5 produced %u rendered and %u duplicate frames\n",
+			smoke_video_frames, smoke_video_duplicates);
+		return 1;
+	}
+	smoke_frameskip = "0";
+	smoke_options_updated = true;
+	smoke_video_duplicates = 0;
+	smoke_video_frames = 0;
+	run();
+	if (smoke_video_duplicates != 0 || smoke_video_frames != 1) {
+		fprintf(stderr, "live frameskip update did not render the next frame\n");
 		return 1;
 	}
 	struct xroar *core = dlsym(handle, "xroar");

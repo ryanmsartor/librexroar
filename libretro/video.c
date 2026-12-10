@@ -29,6 +29,7 @@ static bool frame_rate_update_pending;
 static bool video_options_initialized;
 static bool tv_input_initialized;
 static bool unsupported_rgb_warning;
+static bool video_frame_rendered;
 static int default_tv_input;
 static int applied_tv_input;
 static int applied_composite_renderer;
@@ -128,6 +129,7 @@ static void libretro_video_draw(void *sptr) {
 	    source_width > LIBRETRO_VIDEO_MAX_WIDTH ||
 	    source_height > LIBRETRO_VIDEO_MAX_HEIGHT / 2)
 		return;
+	video_frame_rendered = true;
 	video_width = source_width;
 	video_height = source_height * 2;
 	if (source_width <= VIDEO_VIEWPORT_WIDTH &&
@@ -319,6 +321,7 @@ void libretro_video_reset(void) {
 	video_options_initialized = false;
 	tv_input_initialized = false;
 	unsupported_rgb_warning = false;
+	video_frame_rendered = false;
 }
 
 void libretro_video_content_loaded(void) {
@@ -333,9 +336,18 @@ void libretro_video_content_loaded(void) {
 
 void libretro_video_present(void) {
 	update_geometry();
+	if (!video_frame_rendered) {
+		if (video_cb)
+			video_cb(NULL, 0, 0, 0);
+		return;
+	}
 	libretro_input_draw_overlay(frame, video_width, video_height);
 	if (video_cb)
 		video_cb(frame, video_width, video_height, video_width * sizeof(frame[0]));
+}
+
+void libretro_video_begin_frame(void) {
+	video_frame_rendered = false;
 }
 
 void libretro_video_get_av_info(struct retro_system_av_info *info) {
