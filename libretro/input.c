@@ -213,19 +213,14 @@ static void initialize_input_actions(void) {
 	add_input_action("Joystick 2 Fire", LIBRETRO_INPUT_ACTION_JOYSTICK, LIBRETRO_JOYSTICK_2_FIRE);
 	add_input_action("Joystick 2 Fire 2", LIBRETRO_INPUT_ACTION_JOYSTICK, LIBRETRO_JOYSTICK_2_FIRE_2);
 
-	static const char keyboard_characters[] =
-		"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!\"#$%&'()*+,-./:;<=>?@[\\]^_`{}~";
-	for (const char *character = keyboard_characters; *character; ++character) {
-		char name[32];
-		snprintf(name, sizeof(name), "Keyboard: %c", *character);
-		add_input_action(name, LIBRETRO_INPUT_ACTION_UNICODE, (unsigned char)*character);
-	}
-	add_input_action("Keyboard: Vertical bar", LIBRETRO_INPUT_ACTION_UNICODE, '|');
-
 	static const struct {
 		const char *name;
 		unsigned scancode;
 	} keyboard_scancodes[] = {
+		{ "Keyboard: Up", DSCAN_UP },
+		{ "Keyboard: Down", DSCAN_DOWN },
+		{ "Keyboard: Left", DSCAN_LEFT },
+		{ "Keyboard: Right", DSCAN_RIGHT },
 		{ "Keyboard: Space", DSCAN_SPACE },
 		{ "Keyboard: Enter", DSCAN_ENTER },
 		{ "Keyboard: Backspace", DSCAN_BACKSPACE },
@@ -234,16 +229,21 @@ static void initialize_input_actions(void) {
 		{ "Keyboard: Control", DSCAN_CTRL },
 		{ "Keyboard: Alt", DSCAN_ALT },
 		{ "Keyboard: Break", DSCAN_BREAK },
-		{ "Keyboard: Left", DSCAN_LEFT },
-		{ "Keyboard: Right", DSCAN_RIGHT },
-		{ "Keyboard: Up", DSCAN_UP },
-		{ "Keyboard: Down", DSCAN_DOWN },
 		{ "Keyboard: F1", DSCAN_F1 },
 		{ "Keyboard: F2", DSCAN_F2 },
 	};
 	for (unsigned i = 0; i < sizeof(keyboard_scancodes) / sizeof(keyboard_scancodes[0]); ++i)
 		add_input_action(keyboard_scancodes[i].name, LIBRETRO_INPUT_ACTION_SCANCODE,
 				 keyboard_scancodes[i].scancode);
+
+	static const char keyboard_characters[] =
+		"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!\"#$%&'()*+,-./:;<=>?@[\\]^_`{}~";
+	for (const char *character = keyboard_characters; *character; ++character) {
+		char name[32];
+		snprintf(name, sizeof(name), "Keyboard: %c", *character);
+		add_input_action(name, LIBRETRO_INPUT_ACTION_UNICODE, (unsigned char)*character);
+	}
+	add_input_action("Keyboard: Vertical bar", LIBRETRO_INPUT_ACTION_UNICODE, '|');
 }
 
 const struct retro_core_option_value *libretro_input_action_values(void) {
