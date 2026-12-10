@@ -30,6 +30,7 @@ bool libretro_options_disk_auto_os9(void);
 bool libretro_options_disk_auto_sd(void);
 bool libretro_options_suppress_break_on_escape(void);
 const char *libretro_options_system_directory(void);
+const char *libretro_options_save_directory(void);
 bool libretro_options_updated(void);
 void libretro_options_read_paddle(bool *enabled, int32_t *speed);
 const char *libretro_options_input_action(unsigned target);
@@ -75,5 +76,7 @@ bool libretro_disk_prepare_playlist(const char *path,
 bool libretro_disk_prepare_content(const char *path);
 void libretro_disk_content_loaded(const char *path);
 void libretro_disk_apply_options(void);
+const char *libretro_disk_mounted_path(void);
+void libretro_disk_save_patches(void);
 
 #endif

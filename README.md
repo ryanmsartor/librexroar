@@ -51,6 +51,11 @@ are supported by the libretro disk-control interface. **Auto-detect OS-9
 Disks** and **Auto-detect Single-density Disks** control XRoar's disk geometry
 detection and apply when disk content is loaded. **Disk Write Protect** is
 off by default and can prevent disk writes at runtime.
+Disk Write Back stores only a patch from the original content in the frontend
+save directory; it never writes emulated disk changes back to the ROM/disk
+content file. Patch filenames use the original filename plus `.lrxpatch`
+(for example, `game.ccc.lrxpatch`). The patch is loaded automatically when the
+content is mounted.
 
 ### TV & Picture
 

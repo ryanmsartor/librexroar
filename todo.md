@@ -4,9 +4,12 @@
 
 - [x] Add libretro disk-control interface registration.
 - [x] Add M3U/playlist loading and disk-image swap/eject support.
-- [x] Add disk writeback, write-protection, and format-detection settings.
+- [x] Add disk writeback patches, write-protection, and format-detection settings.
+- [x] Name disk patches from the original filename plus `.lrxpatch`.
 - [x] Update disk-control metadata and documentation.
 - [x] Add built-core tests for disk callback registration.
+- [x] Add disk patch round-trip and repeat-diff tests.
+- [x] Verify filename-only patch naming.
 
 ## Remaining upstream XRoar exposure gaps
 

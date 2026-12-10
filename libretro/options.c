@@ -62,7 +62,7 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 	{
 		.key = "xroar_disk_write_back",
 		.desc = "Disk Write Back",
-		.info = "Save emulated disk writes to the backing disk image.",
+		.info = "Save emulated disk writes as differences against the original content in the frontend save directory.",
 		.category_key = "media",
 		.default_value = "On",
 	},
@@ -490,6 +490,13 @@ const char *libretro_options_system_directory(void) {
 	if (environ_cb)
 		(void)environ_cb(RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY, &system_directory);
 	return system_directory;
+}
+
+const char *libretro_options_save_directory(void) {
+	const char *save_directory = NULL;
+	if (environ_cb)
+		(void)environ_cb(RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY, &save_directory);
+	return save_directory;
 }
 
 bool libretro_options_updated(void) {

@@ -103,9 +103,11 @@ set(LIBRETRO_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/video.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/audio.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/disk.c"
+	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/disk_patch.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/state.c")
 set(LIBRETRO_INTERNAL_HEADERS
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/audio_queue.h"
+	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/disk_patch.h"
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/libretro_internal.h"
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/video_copy.h"
 	"${LIBRETRO_INCLUDE_DIR}/libretro.h")
@@ -138,3 +140,12 @@ add_dependencies(libretro_core_smoke_test xroar_libretro)
 add_test(
 	NAME core_smoke_test
 	COMMAND libretro_core_smoke_test "${LIBRETRO_CORE}")
+
+add_executable(disk_patch_test tests/disk_patch_test.c libretro/disk_patch.c)
+target_include_directories(disk_patch_test PRIVATE
+	"${CMAKE_CURRENT_SOURCE_DIR}/libretro")
+target_compile_features(disk_patch_test PRIVATE c_std_11)
+target_compile_options(disk_patch_test PRIVATE -Wall -Wextra -Werror)
+add_test(
+	NAME disk_patch_test
+	COMMAND disk_patch_test)

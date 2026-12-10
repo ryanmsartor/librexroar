@@ -4,7 +4,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
+#include "disk_patch.h"
 #include "libretro_internal.h"
 #include "src/vdisk.h"
 #include "src/vdrive.h"
@@ -22,6 +24,9 @@ static struct libretro_disk_image disk_images[DISK_IMAGE_MAX];
 static unsigned disk_image_count;
 static unsigned disk_image_index;
 static bool disk_ejected;
+static char disk_base_path[4096];
+static char disk_mounted_path[4096];
+static bool disk_patch_mount_safe;
 
 static void free_image_label(struct libretro_disk_image *image) {
 	free(image->path);
@@ -128,11 +133,60 @@ static char *playlist_path(const char *playlist, const char *entry) {
 static bool disk_set_eject_state(bool ejected);
 static bool disk_set_image_index(unsigned index);
 
+static bool save_disk_patch(struct vdisk *disk) {
+	if (!disk || !libretro_options_disk_write_back())
+		return true;
+	if (!disk_patch_mount_safe)
+		return true;
+	const char *save_directory = libretro_options_save_directory();
+	if (!save_directory || !*save_directory || !disk_base_path[0])
+		return false;
+
+	char temporary_template[] = "/tmp/librexroar-disk-save-XXXXXX";
+	int fd = mkstemp(temporary_template);
+	if (fd < 0)
+		return false;
+	close(fd);
+
+	char *old_filename = disk->filename;
+	bool old_write_back = disk->write_back;
+	bool old_write_protect = disk->write_protect;
+	bool old_new_disk = disk->new_disk;
+	bool old_dirty = disk->dirty;
+
+	disk->filename = strdup(temporary_template);
+	disk->write_back = true;
+	disk->write_protect = false;
+	disk->new_disk = true;
+	disk->dirty = true;
+	int result = vdisk_save(disk);
+	char *saved_filename = disk->filename;
+
+	disk->filename = old_filename;
+	disk->write_back = old_write_back;
+	disk->write_protect = old_write_protect;
+	disk->new_disk = old_new_disk;
+	disk->dirty = old_dirty;
+
+	bool success = result == 0 &&
+		       disk_patch_write(disk_base_path, save_directory,
+					temporary_template);
+	free(saved_filename);
+	unlink(temporary_template);
+	return success;
+}
+
 static bool disk_set_eject_state(bool ejected) {
 	disk_ejected = ejected;
 	if (!xroar.vdrive_interface)
 		return true;
 	if (ejected) {
+		struct vdisk *disk =
+			vdrive_disk_in_drive(xroar.vdrive_interface, 0);
+		if (disk) {
+			(void)save_disk_patch(disk);
+			disk->write_back = false;
+		}
 		vdrive_eject_disk(xroar.vdrive_interface, 0);
 		disk_image_index = disk_image_count;
 		return true;
@@ -142,13 +196,30 @@ static bool disk_set_eject_state(bool ejected) {
 	const char *path = disk_images[disk_image_index].path;
 	if (!path)
 		return false;
-	struct vdisk *disk = vdisk_load(path);
+	strncpy(disk_base_path, path, sizeof(disk_base_path) - 1);
+	disk_base_path[sizeof(disk_base_path) - 1] = '\0';
+	const char *save_directory = libretro_options_save_directory();
+	disk_patch_mount_safe =
+		save_directory && *save_directory &&
+		disk_patch_apply(disk_base_path, save_directory,
+				 disk_mounted_path, sizeof(disk_mounted_path));
+	if (!disk_patch_mount_safe) {
+		fprintf(stderr,
+			"[xroar-libretro] Unable to apply disk patch; mounting original content without writeback.\n");
+		strncpy(disk_mounted_path, path, sizeof(disk_mounted_path) - 1);
+		disk_mounted_path[sizeof(disk_mounted_path) - 1] = '\0';
+	}
+	disk_mounted_path[sizeof(disk_mounted_path) - 1] = '\0';
+	struct vdisk *disk = vdisk_load(disk_mounted_path);
 	if (!disk)
 		return false;
-	disk->write_back = libretro_options_disk_write_back();
+	disk->write_back = disk_patch_mount_safe &&
+			   libretro_options_disk_write_back();
 	disk->write_protect = libretro_options_disk_write_protect();
 	vdrive_insert_disk(xroar.vdrive_interface, 0, disk);
 	vdisk_unref(disk);
+	if (strcmp(disk_mounted_path, disk_base_path) != 0)
+		unlink(disk_mounted_path);
 	disk_ejected = false;
 	return true;
 }
@@ -275,6 +346,8 @@ void libretro_disk_init(void) {
 void libretro_disk_reset(void) {
 	disk_ejected = false;
 	disk_image_index = 0;
+	disk_mounted_path[0] = '\0';
+	disk_patch_mount_safe = false;
 }
 
 bool libretro_disk_prepare_playlist(const char *path,
@@ -327,37 +400,77 @@ bool libretro_disk_prepare_content(const char *path) {
 	}
 	disk_image_index = index;
 	disk_ejected = false;
+	strncpy(disk_base_path, path, sizeof(disk_base_path) - 1);
+	disk_base_path[sizeof(disk_base_path) - 1] = '\0';
+	disk_mounted_path[0] = '\0';
+	disk_patch_mount_safe = false;
+	const char *save_directory = libretro_options_save_directory();
+	disk_patch_mount_safe =
+		save_directory && *save_directory &&
+		disk_patch_apply(disk_base_path, save_directory,
+				 disk_mounted_path, sizeof(disk_mounted_path));
+	if (!disk_patch_mount_safe) {
+		fprintf(stderr,
+			"[xroar-libretro] Unable to apply disk patch; mounting original content without writeback.\n");
+		strncpy(disk_mounted_path, path,
+			sizeof(disk_mounted_path) - 1);
+		disk_mounted_path[sizeof(disk_mounted_path) - 1] = '\0';
+	}
 	return true;
 }
 
 void libretro_disk_content_loaded(const char *path) {
-	if (!libretro_disk_prepare_content(path))
+	if (!path)
 		return;
 	if (!xroar.vdrive_interface)
 		return;
 
+	const char *mounted_path = disk_mounted_path[0] ?
+		disk_mounted_path : path;
 	struct vdisk *disk = vdrive_disk_in_drive(xroar.vdrive_interface, 0);
 	if (!disk) {
-		disk = vdisk_load(path);
+		disk = vdisk_load(mounted_path);
 		if (!disk)
 			return;
-		disk->write_back = libretro_options_disk_write_back();
+		disk->write_back = disk_patch_mount_safe &&
+				   libretro_options_disk_write_back();
 		disk->write_protect = libretro_options_disk_write_protect();
 		vdrive_insert_disk(xroar.vdrive_interface, 0, disk);
 		vdisk_unref(disk);
 		disk = vdrive_disk_in_drive(xroar.vdrive_interface, 0);
 	}
 	if (disk) {
-		disk->write_back = libretro_options_disk_write_back();
+		disk->write_back = disk_patch_mount_safe &&
+				   libretro_options_disk_write_back();
 		disk->write_protect = libretro_options_disk_write_protect();
 	}
+	if (strcmp(mounted_path, disk_base_path) != 0)
+		unlink(mounted_path);
 	disk_ejected = false;
+}
+
+const char *libretro_disk_mounted_path(void) {
+	return disk_mounted_path[0] ? disk_mounted_path : NULL;
+}
+
+void libretro_disk_save_patches(void) {
+	if (!xroar.vdrive_interface)
+		return;
+	for (unsigned drive = 0; drive < VDRIVE_MAX_DRIVES; ++drive) {
+		struct vdisk *disk =
+			vdrive_disk_in_drive(xroar.vdrive_interface, drive);
+		if (disk) {
+			(void)save_disk_patch(disk);
+			disk->write_back = false;
+		}
+	}
 }
 
 void libretro_disk_apply_options(void) {
 	if (!xroar.vdrive_interface)
 		return;
-	bool write_back = libretro_options_disk_write_back();
+	bool write_back = disk_patch_mount_safe &&
+			  libretro_options_disk_write_back();
 	bool write_protect = libretro_options_disk_write_protect();
 	for (unsigned drive = 0; drive < VDRIVE_MAX_DRIVES; ++drive) {
 		struct vdisk *disk = vdrive_disk_in_drive(xroar.vdrive_interface, drive);

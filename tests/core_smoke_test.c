@@ -74,6 +74,10 @@ static bool smoke_environment(unsigned command, void *data) {
 		if (data)
 			*(const char **)data = NULL;
 		return true;
+	case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
+		if (data)
+			*(const char **)data = "/tmp";
+		return true;
 	default:
 		return false;
 	}

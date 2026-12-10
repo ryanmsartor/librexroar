@@ -34,7 +34,12 @@ same paths when restoring a state.
 
 Disk images can be loaded directly or swapped through the libretro disk-control
 interface. M3U/M3U8 playlists are also supported. **Disk Write Back** saves
-modified in-memory disk images to their backing files, and the OS-9 and
+only the differences between the in-memory disk image and the original content
+as a `.lrxpatch` file in the frontend save directory. The original content
+file is never modified. The patch is reapplied on load and regenerated as a
+full diff against the original each time disk saves occur. Patch names contain
+the original disk filename plus `.lrxpatch` (for example,
+`game.ccc.lrxpatch`). The OS-9 and
 single-density detection options control XRoar's disk geometry handling.
 **Disk Write Protect** prevents the emulated controller from modifying mounted
 disk images.
