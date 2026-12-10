@@ -21,6 +21,7 @@ set(XROAR_PATCHES
 list(APPEND XROAR_PATCHES
 	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-render-mode-hoist.patch"
 	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-common-address-fastpath.patch"
+	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/mc6847-border-batch.patch"
 	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/sam-upper32k-decode.patch"
 	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/vo-render-overlap-bw-cache.patch"
 	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/native-framerate-callback.patch"
@@ -133,6 +134,16 @@ add_custom_command(
 add_custom_target(xroar_libretro ALL DEPENDS "${LIBRETRO_CORE}")
 
 enable_testing()
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+	add_executable(mc6847_border_test tests/mc6847_border_test.c)
+	target_include_directories(mc6847_border_test PRIVATE
+		"${XROAR_SOURCE_DIR}" "${XROAR_SOURCE_DIR}/src"
+		"${XROAR_SOURCE_DIR}/portalib" "${XROAR_BUILD_DIR}")
+	target_compile_definitions(mc6847_border_test PRIVATE HAVE_CONFIG_H)
+	target_compile_options(mc6847_border_test PRIVATE -ffunction-sections -fdata-sections)
+	target_link_options(mc6847_border_test PRIVATE -Wl,--gc-sections)
+	add_test(NAME mc6847_border_test COMMAND mc6847_border_test)
+endif()
 add_executable(video_copy_test tests/video_copy_test.c)
 target_include_directories(video_copy_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/libretro")
 target_compile_features(video_copy_test PRIVATE c_std_11)

@@ -1,0 +1,57 @@
+--- a/src/mc6847/mc6847.c
++++ b/src/mc6847/mc6847.c
+@@ -441,14 +441,17 @@
+ 
+ 	// Render left border in full pixels.
+ 
+-	while (vdg->lborder_remaining > 0) {
+-		*(pixel++) = vdg->border_colour;
+-		*(pixel++) = vdg->border_colour;
+-		vdg->beam_pos += 2;
+-		if ((vdg->beam_pos & 15) == 0) {
++	if (vdg->lborder_remaining > 0) {
++		unsigned count = vdg->lborder_remaining;
++		unsigned distance = beam_to - vdg->beam_pos;
++		if (distance < count)
++			count = (distance + 1) & ~1u;
++		memset(pixel, vdg->border_colour, count);
++		pixel += count;
++		if (!(vdg->beam_pos & 1) && (vdg->beam_pos & 15) + count >= 16)
+ 			vdg->CSSa = vdg->CSS;
+-		}
+-		vdg->lborder_remaining -= 2;
++		vdg->beam_pos += count;
++		vdg->lborder_remaining -= count;
+ 		if (vdg->beam_pos >= beam_to)
+ 			return;
+ 	}
+@@ -578,19 +581,22 @@
+ 
+ 	// Render right border in full pixels (as with left border).
+ 
+-	while (vdg->rborder_remaining > 0) {
++	if (vdg->rborder_remaining > 0) {
+ 		if (vdg->beam_pos == VDG_RIGHT_BORDER_START) {
+ 			vdg->CSSb = vdg->CSSa;
+ 			vdg->text_border_colour = !vdg->CSSb ? VDG_GREEN : vdg->bright_orange;
+ 		}
+ 		vdg->border_colour = vdg->nA_G ? vdg->cg_colours : (vdg->text_border ? vdg->text_border_colour : VDG_BLACK);
+-		*(pixel++) = vdg->border_colour;
+-		*(pixel++) = vdg->border_colour;
+-		vdg->beam_pos += 2;
+-		if ((vdg->beam_pos & 15) == 0) {
++		unsigned count = vdg->rborder_remaining;
++		unsigned distance = beam_to - vdg->beam_pos;
++		if (distance < count)
++			count = (distance + 1) & ~1u;
++		memset(pixel, vdg->border_colour, count);
++		pixel += count;
++		if (!(vdg->beam_pos & 1) && (vdg->beam_pos & 15) + count >= 16)
+ 			vdg->CSSa = vdg->CSS;
+-		}
+-		vdg->rborder_remaining -= 2;
++		vdg->beam_pos += count;
++		vdg->rborder_remaining -= count;
+ 		if (vdg->beam_pos >= beam_to)
+ 			return;
+ 	}
