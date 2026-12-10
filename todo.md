@@ -11,6 +11,7 @@
 - [x] Add disk patch round-trip and repeat-diff tests.
 - [x] Verify filename-only patch naming.
 - [x] Implement no-content startup with existing Machine/RAM/CPU options.
+- [x] Automate save-state determinism and serialize/restore round-trip tests.
 
 ## Remaining upstream XRoar exposure gaps
 

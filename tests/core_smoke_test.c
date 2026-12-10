@@ -350,6 +350,101 @@ disk_smoke_complete:
 		dlclose(handle);
 		return 1;
 	}
+	for (unsigned frame = 0; frame < 120; ++frame)
+		run();
+
+	size_t state_size = serialize_size();
+	if (state_size < 20) {
+		fprintf(stderr, "save-state size is too small\n");
+		deinit();
+		dlclose(handle);
+		return 1;
+	}
+	uint8_t *state_before = calloc(1, state_size);
+	uint8_t *state_repeat = calloc(1, state_size);
+	uint8_t *state_changed = calloc(1, state_size);
+	uint8_t *state_restored = calloc(1, state_size);
+	uint8_t *state_restored_repeat = calloc(1, state_size);
+	uint8_t *state_corrupt = calloc(1, state_size);
+	if (!state_before || !state_repeat || !state_changed ||
+	    !state_restored || !state_restored_repeat || !state_corrupt) {
+		fprintf(stderr, "could not allocate save-state buffers\n");
+		free(state_before);
+		free(state_repeat);
+		free(state_changed);
+		free(state_restored);
+		free(state_restored_repeat);
+		free(state_corrupt);
+		deinit();
+		dlclose(handle);
+		return 1;
+	}
+	if (!serialize(state_before, state_size) ||
+	    !serialize(state_repeat, state_size)) {
+		fprintf(stderr, "could not serialize no-game state\n");
+		goto save_state_failure;
+	}
+	if (memcmp(state_before, state_repeat, state_size) != 0) {
+		fprintf(stderr, "unchanged state serialization is not determinate\n");
+		goto save_state_failure;
+	}
+
+	for (unsigned frame = 0; frame < 10; ++frame)
+		run();
+	if (!serialize(state_changed, state_size)) {
+		fprintf(stderr, "could not serialize changed state\n");
+		goto save_state_failure;
+	}
+	if (memcmp(state_before, state_changed, state_size) == 0) {
+		fprintf(stderr, "different emulation states produced identical save-state data\n");
+		goto save_state_failure;
+	}
+
+	if (!unserialize(state_before, state_size)) {
+		fprintf(stderr, "could not restore serialized no-game state\n");
+		goto save_state_failure;
+	}
+	if (!serialize(state_restored, state_size)) {
+		fprintf(stderr, "could not reserialize restored no-game state\n");
+		goto save_state_failure;
+	}
+	if (!serialize(state_restored_repeat, state_size)) {
+		fprintf(stderr, "could not repeat serialization after restore\n");
+		goto save_state_failure;
+	}
+	if (memcmp(state_restored, state_restored_repeat, state_size) != 0) {
+		fprintf(stderr, "state serialization is not determinate after restore\n");
+		goto save_state_failure;
+	}
+
+	memcpy(state_corrupt, state_before, state_size);
+	state_corrupt[20] ^= 0x80;
+	if (unserialize(state_corrupt, state_size)) {
+		fprintf(stderr, "corrupt save state unexpectedly passed CRC validation\n");
+		goto save_state_failure;
+	}
+
+	free(state_before);
+	free(state_repeat);
+	free(state_changed);
+	free(state_restored);
+	free(state_restored_repeat);
+	free(state_corrupt);
+
+	goto save_state_success;
+
+save_state_failure:
+	free(state_before);
+	free(state_repeat);
+	free(state_changed);
+	free(state_restored);
+	free(state_restored_repeat);
+	free(state_corrupt);
+	deinit();
+	dlclose(handle);
+	return 1;
+
+save_state_success:
 	if (load_game_special(0, NULL, 0)) {
 		fprintf(stderr, "retro_load_game_special unexpectedly succeeded\n");
 		deinit();

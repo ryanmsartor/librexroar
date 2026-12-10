@@ -113,3 +113,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel --target xroar_libretro libretro_core_smoke_test
 ctest --test-dir build --output-on-failure --tests-regex '^core_smoke_test$'
 ```
+
+The core smoke test covers no-game startup, libretro disk callbacks, save-state
+repeat serialization, serialize/restore/serialize behavior, and corrupted-state
+rejection.
