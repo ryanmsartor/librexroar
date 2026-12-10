@@ -11,9 +11,13 @@ A libretro port of the XRoar project.
 | Start | Keyboard Enter |
 | L1 / L2 | Keyboard 1 / 2 |
 | R2 | Hold to fast-forward |
-| Select | Open or dismiss the on-screen keyboard; D-pad chooses a key and A types it |
+| Select | Open or dismiss the on-screen keyboard; D-pad chooses a key, A types it, and B switches between letters and symbols |
 | L3 / R1 / R3 / right analog stick | Unassigned |
 | Keyboard | Type directly using the host keyboard |
+
+On the on-screen keyboard, select **SHF** to apply Shift to the next key, or
+select it again to cancel. Its tile turns green while Shift is armed. Symbols
+unavailable on the selected machine are dimmed.
 
 ## Core Options
 

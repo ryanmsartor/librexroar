@@ -134,8 +134,11 @@ add_custom_target(xroar_libretro ALL DEPENDS "${LIBRETRO_CORE}")
 enable_testing()
 add_executable(libretro_core_smoke_test tests/core_smoke_test.c)
 target_include_directories(libretro_core_smoke_test PRIVATE
-	"${CMAKE_CURRENT_SOURCE_DIR}/libretro")
+	"${CMAKE_CURRENT_SOURCE_DIR}/libretro"
+	"${XROAR_SOURCE_DIR}" "${XROAR_SOURCE_DIR}/src"
+	"${XROAR_SOURCE_DIR}/portalib" "${XROAR_BUILD_DIR}")
 target_compile_features(libretro_core_smoke_test PRIVATE c_std_11)
+target_compile_definitions(libretro_core_smoke_test PRIVATE HAVE_CONFIG_H)
 target_compile_options(libretro_core_smoke_test PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(libretro_core_smoke_test PRIVATE ${CMAKE_DL_LIBS})
 add_dependencies(libretro_core_smoke_test xroar_libretro)

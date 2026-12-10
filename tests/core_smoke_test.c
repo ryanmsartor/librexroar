@@ -7,6 +7,8 @@
 #include <unistd.h>
 
 #include "libretro.h"
+#include "src/keyboard.h"
+#include "src/xroar.h"
 
 typedef void (*retro_set_environment_fn)(retro_environment_t);
 typedef void (*retro_set_video_refresh_fn)(retro_video_refresh_t);
@@ -41,6 +43,7 @@ static bool smoke_auto_machine = false;
 static const char *smoke_dos_cart = "BASIC";
 static const char *smoke_osk_opacity;
 static bool smoke_toggle_osk;
+static unsigned smoke_joypad_buttons;
 static bool smoke_tape_output;
 static bool smoke_tape_output_attached;
 static char smoke_tape_output_path[4096];
@@ -193,8 +196,21 @@ static void smoke_input_poll(void) {
 static int16_t smoke_input_state(unsigned port, unsigned device,
 				 unsigned index, unsigned id) {
 	(void)index;
-	return smoke_toggle_osk && port == 0 && device == RETRO_DEVICE_JOYPAD &&
-		id == RETRO_DEVICE_ID_JOYPAD_SELECT;
+	return port == 0 && device == RETRO_DEVICE_JOYPAD && id < 16 &&
+		((smoke_joypad_buttons & (1u << id)) ||
+		 (smoke_toggle_osk && id == RETRO_DEVICE_ID_JOYPAD_SELECT));
+}
+
+static void smoke_osk_tap(void (*input_run)(void), unsigned button) {
+	smoke_joypad_buttons = 1u << button;
+	input_run();
+	smoke_joypad_buttons = 0;
+	input_run();
+}
+
+static bool smoke_key_pressed(struct keyboard_interface *keyboard, unsigned key) {
+	struct dkbd_matrix_point point = keyboard->keymap.point[key];
+	return (keyboard->keyboard_column[point.col] & (1u << point.row)) == 0;
 }
 
 int main(int argc, char **argv) {
@@ -287,6 +303,7 @@ int main(int argc, char **argv) {
 	retro_get_memory_size_fn get_memory_size;
 	void (*draw_overlay)(uint32_t *, unsigned, unsigned);
 	void (*read_input_options)(void);
+	void (*input_run)(void);
 	bool (*write_patch)(const char *, const char *, const char *);
 	bool (*apply_patch)(const char *, const char *, char *, size_t);
 
@@ -315,6 +332,7 @@ int main(int argc, char **argv) {
 	REQUIRE_SYMBOL(handle, retro_get_memory_size, get_memory_size);
 	REQUIRE_SYMBOL(handle, libretro_input_draw_overlay, draw_overlay);
 	REQUIRE_SYMBOL(handle, libretro_input_read_options, read_input_options);
+	REQUIRE_SYMBOL(handle, libretro_input_run, input_run);
 	REQUIRE_SYMBOL(handle, disk_patch_write, write_patch);
 	REQUIRE_SYMBOL(handle, disk_patch_apply, apply_patch);
 
@@ -416,6 +434,48 @@ disk_smoke_complete:
 		dlclose(handle);
 		return 1;
 	}
+	struct xroar *core = dlsym(handle, "xroar");
+	if (!core || !core->keyboard_interface) {
+		fprintf(stderr, "keyboard interface unavailable\n");
+		return 1;
+	}
+	struct keyboard_interface *keyboard = core->keyboard_interface;
+	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_SELECT);
+	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_B);
+	smoke_joypad_buttons = 1u << RETRO_DEVICE_ID_JOYPAD_A;
+	input_run();
+	if (!smoke_key_pressed(keyboard, DSCAN_1) || !smoke_key_pressed(keyboard, DSCAN_SHIFT)) {
+		fprintf(stderr, "OSK symbol did not press the expected chord\n");
+		return 1;
+	}
+	smoke_joypad_buttons = 0;
+	input_run();
+	if (smoke_key_pressed(keyboard, DSCAN_1) || smoke_key_pressed(keyboard, DSCAN_SHIFT)) {
+		fprintf(stderr, "OSK symbol chord did not release: key=%d shift=%d\n",
+			smoke_key_pressed(keyboard, DSCAN_1), smoke_key_pressed(keyboard, DSCAN_SHIFT));
+		return 1;
+	}
+	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_UP);
+	for (unsigned i = 0; i < 4; ++i)
+		smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_RIGHT);
+	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_A);
+	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_DOWN);
+	smoke_joypad_buttons = 1u << RETRO_DEVICE_ID_JOYPAD_A;
+	input_run();
+	if (!smoke_key_pressed(keyboard, DSCAN_5) || !smoke_key_pressed(keyboard, DSCAN_SHIFT)) {
+		fprintf(stderr, "OSK sticky Shift did not modify the next key\n");
+		return 1;
+	}
+	smoke_joypad_buttons = 0;
+	input_run();
+	if (smoke_key_pressed(keyboard, DSCAN_5) || smoke_key_pressed(keyboard, DSCAN_SHIFT)) {
+		fprintf(stderr, "OSK sticky Shift did not release\n");
+		return 1;
+	}
+	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_B);
+	for (unsigned i = 0; i < 4; ++i)
+		smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_LEFT);
+	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_SELECT);
 	if (!smoke_tape_output_attached) {
 		fprintf(stderr, "tape output was not attached\n");
 		return 1;
