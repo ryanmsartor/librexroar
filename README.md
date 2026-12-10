@@ -43,6 +43,8 @@ Default selections are shown in bold.
 | Machine | **Auto**, Dragon 32, Dragon 64, CoCo (PAL), CoCo (NTSC), CoCo 2B (PAL), CoCo 2B (NTSC), CoCo 3 (NTSC), CoCo 3 (PAL), MC-10 | Detect the machine from recognized ROM metadata; fallback selection uses available firmware. Reload content to apply |
 | Auto machine selection pop-ups | **Only on failure**, Off, Always | Notify only on fallback failure, always notify, or disable notifications. Reload content to apply |
 | RAM Size | **Auto**, 2 KB (MC-10), 4 KB, 8 KB, 16 KB, 20 KB (MC-10), 32 KB, 64 KB, 128 KB (CoCo 3), 512 KB (CoCo 3) | Use the machine profile default or override with a supported RAM size. Reload content to apply |
+| RAM Organization | **Auto**, 4K x 1, 16K x 1, 16K x 4, 32K x 1, 64K x 1, 256K x 1 | Select a RAM chip organization; some choices only affect compatible machine configurations. Reload content to apply |
+| RAM Initialization | **Auto**, Pattern, Clear (all bits 0), Set (all bits 1), Random | Select the power-on RAM contents or preserve the machine profile default. Reload content to apply |
 | CPU Type | **Auto**, 6809, 6309 | Use the profile CPU or select 6809/6309; 6309 is unverified and unsupported by MC-10. Reload content to apply |
 | DOS Cartridge | **BASIC**, Auto, DragonDOS, RS-DOS, DeltaDOS, Becker RS-DOS | Control DOS cartridge startup; BASIC disables DOS, Auto preserves XRoar disk/tape logic, and named choices try to select a compatible machine first, then fall back to normal Auto selection plus Auto DOS. Reload content to apply |
 | BASIC ROM | **Auto**, bas10, bas11, bas12, bas13, mc10 | Select the primary BASIC ROM alias for CoCo or MC-10 profiles. Reload content to apply |

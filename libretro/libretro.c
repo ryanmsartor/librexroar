@@ -490,6 +490,8 @@ static bool start_xroar(const char *machine, bool no_game,
 	const char *extbas_rom = libretro_options_extbas_rom(machine);
 	const char *altbas_rom = libretro_options_altbas_rom(machine);
 	const char *system_dir = libretro_options_system_directory();
+	const char *ram_org = libretro_options_ram_org();
+	const char *ram_init = libretro_options_ram_init();
 	char tape_pan_argument[16];
 	char tape_hysteresis_argument[16];
 	char tape_rewrite_gap_argument[16];
@@ -543,6 +545,14 @@ static bool start_xroar(const char *machine, bool no_game,
 	if (ram_size) {
 		argv[argc++] = "-ram";
 		argv[argc++] = (char *)ram_size;
+	}
+	if (ram_org) {
+		argv[argc++] = "-ram-org";
+		argv[argc++] = (char *)ram_org;
+	}
+	if (ram_init) {
+		argv[argc++] = "-ram-init";
+		argv[argc++] = (char *)ram_init;
 	}
 	if (bas_rom) {
 		argv[argc++] = "-bas";

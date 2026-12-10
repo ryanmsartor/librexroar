@@ -7,7 +7,7 @@
 
 #include "libretro_internal.h"
 
-#define CORE_BASE_OPTION_COUNT 34
+#define CORE_BASE_OPTION_COUNT 36
 #define CORE_OPTION_COUNT (CORE_BASE_OPTION_COUNT + LIBRETRO_INPUT_TARGET_COUNT + \
 			   LIBRETRO_ANALOG_STICK_COUNT)
 #define TUNING_VALUE_COUNT 21
@@ -47,6 +47,20 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 		.key = "xroar_ram_size",
 		.desc = "RAM Size",
 		.info = "Auto uses the machine profile's default. Only supported sizes are applied. Reload content to apply.",
+		.category_key = "machine",
+		.default_value = "Auto",
+	},
+	{
+		.key = "xroar_ram_org",
+		.desc = "RAM Organization",
+		.info = "Selects the fitted RAM chip organization; Auto uses the machine profile. Some choices only affect compatible machine configurations. Reload content to apply.",
+		.category_key = "machine",
+		.default_value = "Auto",
+	},
+	{
+		.key = "xroar_ram_init",
+		.desc = "RAM Initialization",
+		.info = "Selects initial RAM contents at power-on; Auto uses the machine profile. Reload content to apply.",
 		.category_key = "machine",
 		.default_value = "Auto",
 	},
@@ -359,6 +373,24 @@ static const struct retro_core_option_value ram_size_option_values[] = {
 	{ "512 KB (CoCo 3)", NULL },
 	{ NULL, NULL },
 };
+static const struct retro_core_option_value ram_org_option_values[] = {
+	{ "Auto", NULL },
+	{ "4K x 1", NULL },
+	{ "16K x 1", NULL },
+	{ "16K x 4", NULL },
+	{ "32K x 1", NULL },
+	{ "64K x 1", NULL },
+	{ "256K x 1", NULL },
+	{ NULL, NULL },
+};
+static const struct retro_core_option_value ram_init_option_values[] = {
+	{ "Auto", NULL },
+	{ "Pattern", NULL },
+	{ "Clear (all bits 0)", NULL },
+	{ "Set (all bits 1)", NULL },
+	{ "Random", NULL },
+	{ NULL, NULL },
+};
 static const struct retro_core_option_value cpu_option_values[] = {
 	{ "Auto", NULL },
 	{ "6809", NULL },
@@ -630,6 +662,8 @@ static void initialize_core_options(void) {
 		machine_option_values,
 		machine_popup_option_values,
 		ram_size_option_values,
+		ram_org_option_values,
+		ram_init_option_values,
 		cpu_option_values,
 		dos_cart_option_values,
 		bas_rom_option_values,
@@ -828,6 +862,50 @@ const char *libretro_options_ram_size(const char *machine) {
 	}
 
 	fprintf(stderr, "[xroar-libretro] Unknown RAM size option '%s'; using Auto.\n", value);
+	return NULL;
+}
+
+const char *libretro_options_ram_org(void) {
+	const char *value = libretro_options_get("xroar_ram_org");
+	if (!value || strcmp(value, "Auto") == 0)
+		return NULL;
+	static const struct {
+		const char *option;
+		const char *argument;
+	} organizations[] = {
+		{ "4K x 1", "4kx1" },
+		{ "16K x 1", "16kx1" },
+		{ "16K x 4", "16kx4" },
+		{ "32K x 1", "32kx1" },
+		{ "64K x 1", "64kx1" },
+		{ "256K x 1", "256kx1" },
+	};
+	for (unsigned i = 0; i < sizeof(organizations) / sizeof(organizations[0]); ++i) {
+		if (strcmp(value, organizations[i].option) == 0)
+			return organizations[i].argument;
+	}
+	fprintf(stderr, "[xroar-libretro] Unknown RAM Organization '%s'; using Auto.\n", value);
+	return NULL;
+}
+
+const char *libretro_options_ram_init(void) {
+	const char *value = libretro_options_get("xroar_ram_init");
+	if (!value || strcmp(value, "Auto") == 0)
+		return NULL;
+	static const struct {
+		const char *option;
+		const char *argument;
+	} methods[] = {
+		{ "Pattern", "pattern" },
+		{ "Clear (all bits 0)", "clear" },
+		{ "Set (all bits 1)", "set" },
+		{ "Random", "random" },
+	};
+	for (unsigned i = 0; i < sizeof(methods) / sizeof(methods[0]); ++i) {
+		if (strcmp(value, methods[i].option) == 0)
+			return methods[i].argument;
+	}
+	fprintf(stderr, "[xroar-libretro] Unknown RAM Initialization '%s'; using Auto.\n", value);
 	return NULL;
 }
 
