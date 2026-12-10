@@ -1,0 +1,8 @@
+--- a/src/xroar.c
++++ b/src/xroar.c
+@@ -1387,4 +1387,5 @@ void xroar_shutdown(void) {
+ 		xroar.machine = NULL;
+ 	}
+ 	free(private_cfg.default_machine);
++	private_cfg.default_machine = NULL;
+ 	joystick_shutdown();

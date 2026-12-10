@@ -37,9 +37,15 @@
 
 ### Machine and hardware
 - [x] Expose BASIC/Extended BASIC ROM selections.
+- [ ] Expose machine cartridge and DOS startup options.
+  - [x] Add a DOS Cartridge startup override for BASIC/Auto/named DOS choices.
+  - [x] Try named DOS choices against compatible machine candidates before normal Auto fallback.
+  - [x] Preserve normal `.rom`/`.ccc` cartridge loading and metadata detection.
+  - [ ] Add named cartridge browsing and runtime cartridge swap controls.
+  - [ ] Expose Multi-Pak/RACE slot configuration.
+  - [ ] Expose Becker host/port and preference controls.
 - [ ] Expose RAM organization and initialization settings.
 - [ ] Expose VDG type and keyboard-layout settings.
-- [ ] Expose machine cartridges, MPI, Becker, and DOS options.
 
 ### Input and peripherals
 - [ ] Expose custom host keyboard bindings and layouts.

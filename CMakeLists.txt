@@ -23,7 +23,9 @@ list(APPEND XROAR_PATCHES
 	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-common-address-fastpath.patch"
 	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/sam-upper32k-decode.patch"
 	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/vo-render-overlap-bw-cache.patch"
-	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/native-framerate-callback.patch")
+	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/native-framerate-callback.patch"
+	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/messenger-reset.patch"
+	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/default-machine-reset.patch")
 set(XROAR_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/xroar-build")
 set(XROAR_CONFIGURE_HOST "" CACHE STRING
 	"Autoconf host triplet when cross-compiling XRoar")

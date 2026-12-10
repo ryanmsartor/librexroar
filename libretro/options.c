@@ -7,7 +7,7 @@
 
 #include "libretro_internal.h"
 
-#define CORE_BASE_OPTION_COUNT 28
+#define CORE_BASE_OPTION_COUNT 29
 #define CORE_OPTION_COUNT (CORE_BASE_OPTION_COUNT + LIBRETRO_INPUT_TARGET_COUNT + \
 			   LIBRETRO_ANALOG_STICK_COUNT)
 #define TUNING_VALUE_COUNT 21
@@ -55,6 +55,13 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 		.info = "Auto uses the machine profile's CPU. XRoar's 6309 emulation is unverified; CPU overrides do not apply to MC-10. Reload content to apply.",
 		.category_key = "machine",
 		.default_value = "Auto",
+	},
+	{
+		.key = "xroar_dos_cart",
+		.desc = "DOS Cartridge",
+		.info = "Overrides DOS cartridge startup; BASIC disables DOS, Auto preserves XRoar's disk/tape logic, and named choices try compatible machines before Auto fallback.",
+		.category_key = "machine",
+		.default_value = "BASIC",
 	},
 	{
 		.key = "xroar_bas_rom",
@@ -322,6 +329,15 @@ static const struct retro_core_option_value cpu_option_values[] = {
 	{ "6309", NULL },
 	{ NULL, NULL },
 };
+static const struct retro_core_option_value dos_cart_option_values[] = {
+	{ "BASIC", NULL },
+	{ "Auto", NULL },
+	{ "DragonDOS", NULL },
+	{ "RS-DOS", NULL },
+	{ "DeltaDOS", NULL },
+	{ "Becker RS-DOS", NULL },
+	{ NULL, NULL },
+};
 static const struct retro_core_option_value bas_rom_option_values[] = {
 	{ "Auto", NULL },
 	{ "bas10", NULL },
@@ -555,6 +571,7 @@ static void initialize_core_options(void) {
 		machine_popup_option_values,
 		ram_size_option_values,
 		cpu_option_values,
+		dos_cart_option_values,
 		bas_rom_option_values,
 		extbas_rom_option_values,
 		altbas_rom_option_values,
@@ -852,6 +869,63 @@ const char *libretro_options_altbas_rom(const char *machine) {
 	fprintf(stderr,
 		"[xroar-libretro] 64K BASIC ROM '%s' is not supported by machine '%s'; using the profile default.\n",
 		value, machine ? machine : "Auto");
+	return NULL;
+}
+
+const char *libretro_options_dos_cart(const char *machine) {
+	const char *value = libretro_options_get("xroar_dos_cart");
+	if (!value || strcmp(value, "Auto") == 0)
+		return NULL;
+	if (strcmp(value, "BASIC") == 0)
+		return "none";
+	if (strcmp(value, "DragonDOS") == 0) {
+		if (machine && strcmp(machine, "dragon32") != 0 &&
+		    strcmp(machine, "dragon64") != 0 &&
+		    strcmp(machine, "dragonpro") != 0 &&
+		    strcmp(machine, "tano") != 0) {
+			fprintf(stderr,
+				"[xroar-libretro] DragonDOS is not supported by machine '%s'; using Auto.\n",
+				machine);
+			return NULL;
+		}
+		return "dragondos";
+	}
+	if (strcmp(value, "RS-DOS") == 0) {
+		if (machine && strcmp(machine, "coco") != 0 &&
+		    strcmp(machine, "cocous") != 0 &&
+		    strcmp(machine, "coco2b") != 0 &&
+		    strcmp(machine, "coco2bus") != 0 &&
+		    strcmp(machine, "coco3") != 0 &&
+		    strcmp(machine, "coco3p") != 0 &&
+		    strcmp(machine, "deluxecoco") != 0) {
+			fprintf(stderr,
+				"[xroar-libretro] RS-DOS is not supported by machine '%s'; using Auto.\n",
+				machine);
+			return NULL;
+		}
+		return "rsdos";
+	}
+	if (strcmp(value, "DeltaDOS") == 0)
+		return "delta";
+	if (strcmp(value, "Becker RS-DOS") == 0) {
+		if (machine && strcmp(machine, "coco") != 0 &&
+		    strcmp(machine, "cocous") != 0 &&
+		    strcmp(machine, "coco2b") != 0 &&
+		    strcmp(machine, "coco2bus") != 0 &&
+		    strcmp(machine, "coco3") != 0 &&
+		    strcmp(machine, "coco3p") != 0 &&
+		    strcmp(machine, "deluxecoco") != 0) {
+			fprintf(stderr,
+				"[xroar-libretro] Becker RS-DOS is not supported by machine '%s'; using Auto.\n",
+				machine);
+			return NULL;
+		}
+		return "becker";
+	}
+
+	fprintf(stderr,
+		"[xroar-libretro] Unknown DOS Cartridge option '%s'; using Auto.\n",
+		value);
 	return NULL;
 }
 

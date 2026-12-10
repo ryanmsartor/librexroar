@@ -1,0 +1,9 @@
+--- a/src/messenger.c
++++ b/src/messenger.c
+@@ -60,5 +60,6 @@ void messenger_shutdown(void) {
+ 	}
+ 	ngroups = 0;
+ 	free(client_fsm);
++	client_fsm = NULL;
+ 	nclients = 0;
+ }

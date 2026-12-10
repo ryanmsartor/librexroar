@@ -26,6 +26,7 @@ const char *libretro_options_cpu(const char *machine);
 const char *libretro_options_bas_rom(const char *machine);
 const char *libretro_options_extbas_rom(const char *machine);
 const char *libretro_options_altbas_rom(const char *machine);
+const char *libretro_options_dos_cart(const char *machine);
 bool libretro_options_fast_tape_loading(void);
 double libretro_options_tape_pan(void);
 double libretro_options_tape_hysteresis(void);

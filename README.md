@@ -1,5 +1,5 @@
 # LibReXRoar
-A libretro port of the XRoar project
+A libretro port of the XRoar project.
 
 ## Default Controls
 
@@ -39,6 +39,7 @@ Default selections are shown in bold.
 | Auto machine selection pop-ups | **Only on failure**, Off, Always | Notify only on fallback failure, always notify, or disable notifications. Reload content to apply |
 | RAM Size | **Auto**, 2 KB (MC-10), 4 KB, 8 KB, 16 KB, 20 KB (MC-10), 32 KB, 64 KB, 128 KB (CoCo 3), 512 KB (CoCo 3) | Use the machine profile default or override with a supported RAM size. Reload content to apply |
 | CPU Type | **Auto**, 6809, 6309 | Use the profile CPU or select 6809/6309; 6309 is unverified and unsupported by MC-10. Reload content to apply |
+| DOS Cartridge | **BASIC**, Auto, DragonDOS, RS-DOS, DeltaDOS, Becker RS-DOS | Control DOS cartridge startup; BASIC disables DOS, Auto preserves XRoar disk/tape logic, and named choices try to select a compatible machine first, then fall back to normal Auto selection plus Auto DOS. Reload content to apply |
 | BASIC ROM | **Auto**, bas10, bas11, bas12, bas13, mc10 | Select the primary BASIC ROM alias for CoCo or MC-10 profiles. Reload content to apply |
 | Extended BASIC ROM | **Auto**, extbas10, extbas11, d32, d64_1, d64_2, coco3, coco3p | Select the Extended BASIC ROM alias for CoCo, Dragon, or CoCo 3 profiles. Reload content to apply |
 | 64K BASIC ROM | **Auto**, d64_1, d64_2 | Select the Dragon 64 64K BASIC alias. Reload content to apply |

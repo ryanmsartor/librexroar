@@ -37,6 +37,8 @@ static struct retro_disk_control_ext_callback *smoke_disk_control;
 static char smoke_system_directory[4096];
 static char smoke_d64_1_path[4096];
 static char smoke_d64_2_path[4096];
+static bool smoke_auto_machine = false;
+static const char *smoke_dos_cart = "BASIC";
 
 static void smoke_cleanup(void) {
 	if (smoke_d64_1_path[0]) {
@@ -87,7 +89,7 @@ static bool smoke_environment(unsigned command, void *data) {
 			return false;
 		struct retro_variable *variable = data;
 		if (strcmp(variable->key, "xroar_machine") == 0)
-			variable->value = "Dragon 64";
+			variable->value = smoke_auto_machine ? "Auto" : "Dragon 64";
 		else if (strcmp(variable->key, "xroar_ram_size") == 0)
 			variable->value = "Auto";
 		else if (strcmp(variable->key, "xroar_cpu") == 0)
@@ -98,6 +100,8 @@ static bool smoke_environment(unsigned command, void *data) {
 			variable->value = "d64_1";
 		else if (strcmp(variable->key, "xroar_altbas_rom") == 0)
 			variable->value = "d64_2";
+		else if (strcmp(variable->key, "xroar_dos_cart") == 0)
+			variable->value = smoke_dos_cart;
 		else if (strcmp(variable->key, "xroar_fast_tape_loading") == 0)
 			variable->value = "On";
 		else if (strcmp(variable->key, "xroar_tape_pan") == 0)

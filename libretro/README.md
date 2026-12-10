@@ -47,6 +47,15 @@ ROM aliases exposed in Core Options. These options select XRoar ROM-list
 entries such as `bas10`, `bas13`, `extbas11`, `d64_1`, `d64_2`, `coco3`,
 `coco3p`, and `mc10`. Unsupported aliases are ignored with a log warning.
 
+The **DOS Cartridge** option controls startup cartridge selection. **BASIC**
+disables DOS, **Auto** preserves XRoar's normal disk/tape cartridge logic,
+and named choices attach DragonDOS, RS-DOS, DeltaDOS, or Becker RS-DOS. Normal
+`.rom` and `.ccc` cartridge content continues to use XRoar's cartridge
+metadata and type detection.
+With **Auto Machine** selected, named DOS choices first try Dragon or CoCo
+machine profiles matching that DOS family. If none starts successfully, the
+core falls back to normal Auto machine selection and Auto DOS behavior.
+
 Disk images can be loaded directly or swapped through the libretro disk-control
 interface. M3U/M3U8 playlists are also supported. **Disk Write Back** saves
 only the differences between the in-memory disk image and the original content
