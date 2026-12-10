@@ -65,6 +65,9 @@ full diff against the original each time disk saves occur. Patch names contain
 the original disk filename plus `.lrxpatch` (for example,
 `game.ccc.lrxpatch`). The OS-9 and
 single-density detection options control XRoar's disk geometry handling.
+**Audio Channel** defaults to Stereo and can downmix to Mono. **Audio
+Latency** defaults to Normal; Low and High select 4096- and 32768-frame
+libretro queues, respectively. The 44.1 kHz signed-16-bit format remains fixed.
 **Disk Write Protect** prevents the emulated controller from modifying mounted
 disk images.
 

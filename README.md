@@ -59,6 +59,8 @@ Default selections are shown in bold.
 | Disk Write Protect | **Off**, On | Prevent the emulated disk controller from writing mounted disks |
 | Auto-detect OS-9 Disks | **On**, Off | Detect headerless OS-9 JVC disks. Reload content to apply |
 | Auto-detect Single-density Disks | **On**, Off | Detect 10-sector-per-track disks. Reload content to apply |
+| Audio Channel | **Stereo**, Mono | Stereo preserves left/right output; Mono downmixes to identical left/right callback channels. Reload content to apply |
+| Audio Latency | Low, **Normal**, High | Low uses a 4096-frame queue, Normal uses 16384 frames, and High uses 32768 frames. Reload content to apply |
 
 ### TV & Picture
 

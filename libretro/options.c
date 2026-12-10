@@ -7,7 +7,7 @@
 
 #include "libretro_internal.h"
 
-#define CORE_BASE_OPTION_COUNT 29
+#define CORE_BASE_OPTION_COUNT 31
 #define CORE_OPTION_COUNT (CORE_BASE_OPTION_COUNT + LIBRETRO_INPUT_TARGET_COUNT + \
 			   LIBRETRO_ANALOG_STICK_COUNT)
 #define TUNING_VALUE_COUNT 21
@@ -160,6 +160,20 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 		.info = "Detect single-density 10-sector-per-track disk images when loading disk content. Reload content to apply.",
 		.category_key = "media",
 		.default_value = "On",
+	},
+	{
+		.key = "xroar_audio_channels",
+		.desc = "Audio Channel",
+		.info = "Stereo preserves left/right output; Mono downmixes to identical left/right channels. Reload content to apply.",
+		.category_key = "media",
+		.default_value = "Stereo",
+	},
+	{
+		.key = "xroar_audio_latency",
+		.desc = "Audio Latency",
+		.info = "Controls libretro output queue depth. Reload content to apply.",
+		.category_key = "media",
+		.default_value = "Normal",
 	},
 	{
 		.key = "xroar_suppress_break_on_escape",
@@ -424,6 +438,17 @@ static const struct retro_core_option_value disk_auto_sd_option_values[] = {
 	{ "Off", NULL },
 	{ NULL, NULL },
 };
+static const struct retro_core_option_value audio_channels_option_values[] = {
+	{ "Stereo", NULL },
+	{ "Mono", NULL },
+	{ NULL, NULL },
+};
+static const struct retro_core_option_value audio_latency_option_values[] = {
+	{ "Low", NULL },
+	{ "Normal", NULL },
+	{ "High", NULL },
+	{ NULL, NULL },
+};
 static const struct retro_core_option_value suppress_break_on_escape_option_values[] = {
 	{ "On", NULL }, { "Off", NULL }, { NULL, NULL },
 };
@@ -586,6 +611,8 @@ static void initialize_core_options(void) {
 		disk_write_protect_option_values,
 		disk_auto_os9_option_values,
 		disk_auto_sd_option_values,
+		audio_channels_option_values,
+		audio_latency_option_values,
 		suppress_break_on_escape_option_values,
 		paddle_controls_option_values,
 		paddle_speed_option_values,
@@ -1045,6 +1072,32 @@ bool libretro_options_disk_auto_os9(void) {
 
 bool libretro_options_disk_auto_sd(void) {
 	return on_off_option("xroar_disk_auto_sd", true);
+}
+
+unsigned libretro_options_audio_channels(void) {
+	const char *value = libretro_options_get("xroar_audio_channels");
+	if (!value || strcmp(value, "Stereo") == 0)
+		return 2;
+	if (strcmp(value, "Mono") == 0)
+		return 1;
+	fprintf(stderr,
+		"[xroar-libretro] Unknown Audio Channel option '%s'; using Stereo.\n",
+		value);
+	return 2;
+}
+
+unsigned libretro_options_audio_latency_frames(void) {
+	const char *value = libretro_options_get("xroar_audio_latency");
+	if (!value || strcmp(value, "Normal") == 0)
+		return 16384;
+	if (strcmp(value, "Low") == 0)
+		return 4096;
+	if (strcmp(value, "High") == 0)
+		return 32768;
+	fprintf(stderr,
+		"[xroar-libretro] Unknown Audio Latency option '%s'; using Normal.\n",
+		value);
+	return 16384;
 }
 
 bool libretro_options_suppress_break_on_escape(void) {

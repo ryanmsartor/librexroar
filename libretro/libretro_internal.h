@@ -38,6 +38,8 @@ bool libretro_options_disk_write_back(void);
 bool libretro_options_disk_write_protect(void);
 bool libretro_options_disk_auto_os9(void);
 bool libretro_options_disk_auto_sd(void);
+unsigned libretro_options_audio_channels(void);
+unsigned libretro_options_audio_latency_frames(void);
 bool libretro_options_suppress_break_on_escape(void);
 const char *libretro_options_system_directory(void);
 const char *libretro_options_save_directory(void);

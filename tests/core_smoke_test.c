@@ -124,6 +124,10 @@ static bool smoke_environment(unsigned command, void *data) {
 			variable->value = "On";
 		else if (strcmp(variable->key, "xroar_disk_auto_sd") == 0)
 			variable->value = "On";
+		else if (strcmp(variable->key, "xroar_audio_channels") == 0)
+				variable->value = "Mono";
+		else if (strcmp(variable->key, "xroar_audio_latency") == 0)
+				variable->value = "High";
 		else
 			variable->value = NULL;
 		return variable->value != NULL;

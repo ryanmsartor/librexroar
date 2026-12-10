@@ -32,8 +32,9 @@
 - [ ] Add composite system, color killer, and sample/subcarrier controls.
 
 ### Audio
+- [x] Expose audio channel and latency settings.
 - [ ] Expose XRoar gain/volume settings.
-- [ ] Expose optional audio format, channel, and buffer settings.
+- [ ] Expose optional audio format and upstream fragment/buffer settings.
 
 ### Machine and hardware
 - [x] Expose BASIC/Extended BASIC ROM selections.
