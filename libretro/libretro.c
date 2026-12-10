@@ -25,18 +25,21 @@ static void notify_auto_machine_selection(bool automatic, bool determined) {
 
 	const char *option = libretro_options_get("xroar_auto_machine_selection_popups");
 	if (!option)
-		option = "only on failure";
+		option = "Only on failure";
 
 	bool show = false;
-	if (strcmp(option, "off") == 0) {
+	if (strcmp(option, "Off") == 0 ||
+	    strcmp(option, "off") == 0) {
 		return;
-	} else if (strcmp(option, "always") == 0) {
+	} else if (strcmp(option, "Always") == 0 ||
+		   strcmp(option, "always") == 0) {
 		show = true;
-	} else if (strcmp(option, "only on failure") == 0) {
+	} else if (strcmp(option, "Only on failure") == 0 ||
+		   strcmp(option, "only on failure") == 0) {
 		show = !determined;
 	} else {
 		fprintf(stderr,
-			"[xroar-libretro] Unknown Auto machine selection pop-ups option '%s'; using only on failure.\n",
+			"[xroar-libretro] Unknown Auto machine selection pop-ups option '%s'; using Only on failure.\n",
 			option);
 		show = !determined;
 	}

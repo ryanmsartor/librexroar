@@ -13,70 +13,60 @@ A libretro port of the XRoar project
 | R2 | Hold to fast-forward |
 | Select | Open or dismiss the on-screen keyboard; D-pad chooses a key and A types it |
 | L3 / R1 / R3 / right analog stick | Unassigned |
-
 | Keyboard | Type directly using the host keyboard |
 
 ## Core Options
 
+Core options are grouped into broad categories to make navigation easier.
+Default selections are shown in bold.
+
 ### Controls
 
-Assign RetroPad buttons to emulated keyboard keys or joystick actions. You can
-also assign **Toggle on-screen keyboard** to any RetroPad button; Select has
-this action by default. The D-pad moves through the on-screen keyboard and A
-types the selected key while it is open. The left and right sticks can be
-routed to an emulated joystick or disabled. Use RetroArch's input remapping to
-bind your physical controls to those targets.
-The mappable actions also include **Fast Forward (hold)** and
-**Fast Forward (toggle)**.
-**Suppress BREAK on Escape** is on by default, so Escape is ignored instead of
-sending BREAK to the emulated computer; turn it off to restore Escape-as-BREAK.
-
-For paddle games, turn on **Paddle Controls**. D-pad Left/Right nudge the
-paddle at the selected **Paddle Speed**; left-stick horizontal deflection
-adjusts the nudge speed. To nudge with keyboard keys, bind them to Joypad
-Left/Right in RetroArch's Port 1 Controls.
+| Option | Values | Description |
+| --- | --- | --- |
+| RetroPad Actions | Any keyboard key or joystick action; defaults shown in [Default Controls](#default-controls) | Map any RetroPad button to an emulated keyboard key, joystick action, fast-forward action, or on-screen keyboard toggle |
+| Left Stick | **Joystick 1 (analog)**, Joystick 2 (analog), Disabled | Route left-stick analog input to joystick 1 or 2, or disable it |
+| Right Stick | Joystick 1 (analog), Joystick 2 (analog), **Disabled** | Route right-stick analog input to joystick 1 or 2, or disable it |
+| Suppress BREAK on Escape | **On**, Off | Ignore Escape instead of sending BREAK to the emulated computer |
+| Paddle Controls | **Off**, On | Enable incremental D-pad and analog-stick paddle controls |
+| Paddle Speed | Slow, **Normal**, Fast | Set the paddle nudge speed |
 
 ### Machine
 
-**Auto** selects a machine from recognized ROM metadata and uses that profile's
-default RAM and CPU. Set **RAM Size** or **CPU Type** to override those
-defaults; hardware changes apply when content is loaded. Unsupported RAM sizes
-are ignored with a warning. **Auto machine selection pop-ups** defaults to
-**only on failure**, which explains when a machine cannot be determined and
-names the fallback; choose **off** to suppress notices or **always** to also
-show successful automatic selections.
+| Option | Values | Description |
+| --- | --- | --- |
+| Machine | **Auto**, Dragon 32, Dragon 64, CoCo (PAL), CoCo (NTSC), CoCo 2B (PAL), CoCo 2B (NTSC), CoCo 3 (NTSC), CoCo 3 (PAL), MC-10 | Detect the machine from recognized ROM metadata; fallback selection uses available firmware. Reload content to apply |
+| Auto machine selection pop-ups | **Only on failure**, Off, Always | Notify only on fallback failure, always notify, or disable notifications. Reload content to apply |
+| RAM Size | **Auto**, 2 KB (MC-10), 4 KB, 8 KB, 16 KB, 20 KB (MC-10), 32 KB, 64 KB, 128 KB (CoCo 3), 512 KB (CoCo 3) | Use the machine profile default or override with a supported RAM size. Reload content to apply |
+| CPU Type | **Auto**, 6809, 6309 | Use the profile CPU or select 6809/6309; 6309 is unverified and unsupported by MC-10. Reload content to apply |
 
 ### Media
 
-**Fast Tape Loading** is enabled by default. Turn it off if cassette software
-does not work with fast loading; the change applies the next time content is
-loaded.
-**Tape Pan** defaults to center balance, **Tape Read Hysteresis** to 1%, and
-**Automatic Tape Leader Padding** to On. **Tape Rewrite** is Off by default,
-with a 500 ms rewrite gap and 256-byte rewrite leader. These settings apply
-when cassette content is loaded; leader padding and rewrite mode also update
-while running.
-**Disk Write Back** is enabled by default. Disk eject/swap and M3U playlists
-are supported by the libretro disk-control interface. **Auto-detect OS-9
-Disks** and **Auto-detect Single-density Disks** control XRoar's disk geometry
-detection and apply when disk content is loaded. **Disk Write Protect** is
-off by default and can prevent disk writes at runtime.
-Disk Write Back stores only a patch from the original content in the frontend
-save directory; it never writes emulated disk changes back to the ROM/disk
-content file. Patch filenames use the original filename plus `.lrxpatch`
-(for example, `game.ccc.lrxpatch`). The patch is loaded automatically when the
-content is mounted.
-
-Without game content, LibReXRoar starts XRoar's BASIC prompt. The existing
-**Machine**, **RAM Size**, and **CPU Type** options select the startup machine
-and hardware profile. With **Machine = Auto**, XRoar selects the first machine
-for which it can find a working firmware set. Firmware is searched in the
-frontend system directory.
+| Option | Values | Description |
+| --- | --- | --- |
+| Fast Tape Loading | **On**, Off | Enable XRoar's fast cassette loader. Reload content to apply |
+| Tape Pan | 0%-100% in 5% steps (**50%**) | Balance cassette signal between left and right channels. Reload content to apply |
+| Tape Read Hysteresis | 0%-20% in 1% steps (**1%**) | Set cassette read hysteresis. Reload content to apply |
+| Automatic Tape Leader Padding | **On**, Off | Work around abbreviated cassette leaders; update applies while running |
+| Tape Rewrite | **Off**, On | Enable cassette rewrite mode. Reload content to apply |
+| Tape Rewrite Gap | 100 ms, 250 ms, **500 ms**, 750 ms, 1000 ms, 1500 ms, 2000 ms, 3000 ms, 5000 ms | Set rewrite-mode silence gap. Reload content to apply |
+| Tape Rewrite Leader | 64 bytes, 128 bytes, **256 bytes**, 512 bytes, 1024 bytes, 2048 bytes | Set rewrite-mode leader length. Reload content to apply |
+| Disk Write Back | **On**, Off | Save disk differences to `game-name.ext.lrxpatch` in the frontend save directory |
+| Disk Write Protect | **Off**, On | Prevent the emulated disk controller from writing mounted disks |
+| Auto-detect OS-9 Disks | **On**, Off | Detect headerless OS-9 JVC disks. Reload content to apply |
+| Auto-detect Single-density Disks | **On**, Off | Detect 10-sector-per-track disks. Reload content to apply |
 
 ### TV & Picture
 
-Adjust the TV input, composite rendering, picture area, brightness, contrast,
-saturation, and hue to tune the displayed image.
+| Option | Values | Description |
+| --- | --- | --- |
+| TV Input | **Auto**, S-Video / no cross-colour, Composite (blue-red), Composite (red-blue), RGB (CoCo 3 only) | Use the machine default; CoCo 3 can select RGB |
+| Composite Renderer | **Default (5-bit)**, None, Simple, Partial NTSC, Simulated | Select composite decoding |
+| Picture Area | **Auto**, Zoomed (512x384), Title (640x480), Action (720x540), Underscan (736x552) | Select the visible picture crop |
+| Brightness | 0-100 in 5-point steps (**50**) | Adjust brightness while running |
+| Contrast | 0-100 in 5-point steps (**50**) | Adjust contrast while running |
+| Saturation | 0-100 in 5-point steps (**50**) | Adjust colour saturation while running |
+| Hue | -175 to 180 in 5-degree steps (**0**) | Adjust composite colour phase while running |
 
 ## Sources and licenses
 

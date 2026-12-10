@@ -40,7 +40,7 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 		.desc = "Auto machine selection pop-ups",
 		.info = "Only on failure reports when the machine cannot be determined and the fallback; Always also reports successful automatic selections. Reload content to apply.",
 		.category_key = "machine",
-		.default_value = "only on failure",
+		.default_value = "Only on failure",
 	},
 	{
 		.key = "xroar_ram_size",
@@ -277,9 +277,9 @@ static const struct retro_core_option_value machine_option_values[] = {
 	{ NULL, NULL },
 };
 static const struct retro_core_option_value machine_popup_option_values[] = {
-	{ "only on failure", NULL },
-	{ "off", NULL },
-	{ "always", NULL },
+	{ "Only on failure", NULL },
+	{ "Off", NULL },
+	{ "Always", NULL },
 	{ NULL, NULL },
 };
 static const struct retro_core_option_value ram_size_option_values[] = {
