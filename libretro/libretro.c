@@ -2,10 +2,13 @@
 /* Exports the libretro API and coordinates XRoar lifecycle and content loading. */
 #include <stddef.h>
 #include <stdint.h>
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
+#include "disk_patch.h"
 #include "libretro_internal.h"
 #include "src/crc32.h"
 #include "src/events.h"
@@ -13,12 +16,144 @@
 #include "src/joystick.h"
 #include "src/machine.h"
 #include "src/module.h"
+#include "src/tape.h"
 #include "src/rom.h"
 #include "src/ui.h"
 #include "src/xroar.h"
 
 static bool initialized;
 static retro_environment_t environ_cb;
+static char tape_output_path[4096];
+static char tape_base_path[4096];
+static char tape_mount_path[4096];
+static bool tape_patch_dirty;
+
+static void tape_output_message(const char *message, bool error) {
+	fprintf(stderr, "[xroar-libretro] %s\n", message);
+	if (!environ_cb)
+		return;
+	struct retro_message_ext ext = {
+		.msg = message, .duration = 5000, .priority = 2,
+		.level = error ? RETRO_LOG_ERROR : RETRO_LOG_INFO,
+		.target = RETRO_MESSAGE_TARGET_OSD, .type = RETRO_MESSAGE_TYPE_NOTIFICATION,
+	};
+	if (!environ_cb(RETRO_ENVIRONMENT_SET_MESSAGE_EXT, &ext)) {
+		struct retro_message legacy = { .msg = message, .frames = 250 };
+		(void)environ_cb(RETRO_ENVIRONMENT_SET_MESSAGE, &legacy);
+	}
+}
+
+static bool tape_output_attach(void) {
+	if (!xroar.tape_interface || !tape_output_path[0])
+		return false;
+	/* Check read/write access before XRoar's CAS opener can fall back to "wb". */
+	FILE *file = fopen(tape_output_path, "r+b");
+	if (!file && errno == ENOENT)
+		file = fopen(tape_output_path, "wbx");
+	if (!file)
+		return false;
+	if (fclose(file) != 0)
+		return false;
+	return tape_open_writing(xroar.tape_interface, tape_output_path) == 0;
+}
+
+static bool tape_patch_save(void) {
+	if (!tape_patch_dirty)
+		return true;
+	const char *directory = libretro_options_save_directory();
+	if (!directory || !disk_patch_write(tape_base_path, directory, tape_mount_path)) {
+		char message[sizeof(tape_mount_path) + 96];
+		snprintf(message, sizeof(message),
+			 "Could not save tape patch; recovered tape retained at %s", tape_mount_path);
+		tape_output_message(message, true);
+		return false;
+	}
+	tape_patch_dirty = false;
+	return true;
+}
+
+static bool tape_prepare_content(const char *path) {
+	if (!path || xroar_filetype_by_ext(path) != FILETYPE_CAS)
+		return false;
+	const char *directory = libretro_options_save_directory();
+	char patch_path[4096];
+	struct stat patch_stat;
+	if (!directory || !*directory ||
+	    !disk_patch_save_path(directory, path, patch_path, sizeof(patch_path)))
+		return false;
+	if (stat(patch_path, &patch_stat) == 0) {
+		FILE *patch = fopen(patch_path, "rb");
+		if (!patch)
+			return false;
+		fclose(patch);
+	} else if (errno != ENOENT) {
+		return false;
+	}
+	int length = snprintf(tape_base_path, sizeof(tape_base_path), "%s", path);
+	if (length < 0 || (size_t)length >= sizeof(tape_base_path) ||
+	    !disk_patch_apply(path, directory, tape_mount_path, sizeof(tape_mount_path))) {
+		tape_base_path[0] = '\0';
+		return false;
+	}
+	return true;
+}
+
+static void tape_output_start(const char *content_path) {
+	tape_output_path[0] = '\0';
+	const char *enabled = libretro_options_get("xroar_tape_output");
+	if (!enabled || strcmp(enabled, "On") != 0)
+		return;
+	const char *directory = libretro_options_save_directory();
+	if (content_path && xroar_filetype_by_ext(content_path) == FILETYPE_CAS) {
+		if (!tape_mount_path[0]) {
+			tape_output_message("Tape output disabled: could not safely apply the tape patch.", true);
+			return;
+		}
+		snprintf(tape_output_path, sizeof(tape_output_path), "%s", tape_mount_path);
+		if (!tape_output_attach()) {
+			tape_output_path[0] = '\0';
+			tape_output_message("Could not attach tape output.", true);
+			return;
+		}
+		tape_patch_dirty = true;
+		char patch_path[4096];
+		char message[sizeof(patch_path) + 64];
+		if (disk_patch_save_path(directory, tape_base_path, patch_path, sizeof(patch_path))) {
+			snprintf(message, sizeof(message), "Tape changes: %s", patch_path);
+			tape_output_message(message, false);
+		}
+		return;
+	}
+	const char *name = content_path;
+	if (name) {
+		const char *slash = strrchr(name, '/');
+		const char *backslash = strrchr(name, '\\');
+		if (slash || backslash) {
+			const char *last = !slash ? backslash : !backslash ? slash :
+				(slash > backslash ? slash : backslash);
+			name = last + 1;
+		}
+	}
+	if (!name || !*name)
+		name = "no-content";
+	int path_length = directory && *directory ?
+		snprintf(tape_output_path, sizeof(tape_output_path), "%s/%s.save.cas",
+			 directory, name) : -1;
+	if (path_length < 0 || (size_t)path_length >= sizeof(tape_output_path)) {
+		tape_output_path[0] = '\0';
+		tape_output_message("Tape output unavailable: no usable save directory or filename.", true);
+		return;
+	}
+	char message[sizeof(tape_output_path) + 64];
+	if (!tape_output_attach()) {
+		snprintf(message, sizeof(message), "Could not open tape output: %s", tape_output_path);
+		tape_output_path[0] = '\0';
+		tape_output_message(message, true);
+		return;
+	}
+	snprintf(message, sizeof(message), "Tape output: %s", tape_output_path);
+	tape_output_message(message, false);
+}
 
 static void notify_auto_machine_selection(bool automatic, bool determined) {
 	if (!automatic)
@@ -210,12 +345,21 @@ void retro_deinit(void) {
 		libretro_input_release_all();
 		libretro_input_set_active(false);
 		libretro_disk_save_patches();
+		if (tape_patch_dirty && xroar.tape_interface)
+			tape_close_writing(xroar.tape_interface);
+		bool tape_saved = tape_patch_save();
 		xroar_shutdown();
+		if (tape_mount_path[0] && tape_saved)
+			unlink(tape_mount_path);
 		initialized = false;
 	}
 	libretro_audio_attach(NULL);
 	libretro_video_reset();
 	libretro_disk_reset();
+	tape_output_path[0] = '\0';
+	tape_base_path[0] = '\0';
+	tape_mount_path[0] = '\0';
+	tape_patch_dirty = false;
 }
 
 unsigned retro_api_version(void) {
@@ -237,8 +381,18 @@ void retro_get_system_av_info(struct retro_system_av_info *info) {
 }
 
 void retro_reset(void) {
-	if (initialized)
+	if (initialized) {
+		if (tape_output_path[0] && xroar.tape_interface)
+			tape_close_writing(xroar.tape_interface);
+		(void)tape_patch_save();
 		xroar_hard_reset();
+		if (tape_output_path[0] && !tape_output_attach()) {
+			tape_output_message("Could not reopen tape output after reset.", true);
+			tape_output_path[0] = '\0';
+		}
+		else if (tape_output_path[0] && tape_mount_path[0])
+			tape_patch_dirty = true;
+	}
 }
 
 static bool start_xroar(const char *machine, bool no_game,
@@ -395,6 +549,12 @@ bool retro_load_game(const struct retro_game_info *game) {
 		const char *mounted_path = libretro_disk_mounted_path();
 		if (mounted_path)
 			load_path = mounted_path;
+		else if (xroar_filetype_by_ext(game->path) == FILETYPE_CAS) {
+			if (tape_prepare_content(game->path))
+				load_path = tape_mount_path;
+			else
+				tape_output_message("Could not apply tape patch; loading original tape without output.", true);
+		}
 	}
 	char detected_machine[32];
 	const char *machine = libretro_options_selected_machine();
@@ -420,8 +580,14 @@ bool retro_load_game(const struct retro_game_info *game) {
 	const char *dos_cart = no_game ?
 		libretro_options_dos_cart(machine) : NULL;
 	if (!start_xroar(machine, no_game, load_path, dos_cart,
-			  no_game ? NULL : base_disk_path))
+			  no_game ? NULL : base_disk_path)) {
+		if (tape_mount_path[0])
+			unlink(tape_mount_path);
+		tape_mount_path[0] = '\0';
+		tape_base_path[0] = '\0';
 		return false;
+	}
+	tape_output_start(no_game ? NULL : game->path);
 	if (!no_game)
 		notify_auto_machine_selection(automatic_machine, machine_determined);
 	return true;

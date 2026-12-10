@@ -7,7 +7,7 @@
 
 #include "libretro_internal.h"
 
-#define CORE_BASE_OPTION_COUNT 32
+#define CORE_BASE_OPTION_COUNT 33
 #define CORE_OPTION_COUNT (CORE_BASE_OPTION_COUNT + LIBRETRO_INPUT_TARGET_COUNT + \
 			   LIBRETRO_ANALOG_STICK_COUNT)
 #define TUNING_VALUE_COUNT 21
@@ -111,6 +111,13 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 		.info = "Adds a short leader workaround for cassette files with abbreviated leaders.",
 		.category_key = "media",
 		.default_value = "On",
+	},
+	{
+		.key = "xroar_tape_output",
+		.desc = "Tape Output",
+		.info = "Save changes as a patch for CAS content, or to a separate CAS file otherwise. Reload content to apply.",
+		.category_key = "media",
+		.default_value = "Off",
 	},
 	{
 		.key = "xroar_tape_rewrite",
@@ -404,6 +411,9 @@ static const struct retro_core_option_value tape_rewrite_option_values[] = {
 	{ "Off", NULL },
 	{ NULL, NULL },
 };
+static const struct retro_core_option_value tape_output_option_values[] = {
+	{ "Off", NULL }, { "On", NULL }, { NULL, NULL },
+};
 static const struct retro_core_option_value tape_rewrite_gap_option_values[] = {
 	{ "100 ms", NULL },
 	{ "250 ms", NULL },
@@ -616,6 +626,7 @@ static void initialize_core_options(void) {
 		tape_pan_option_values,
 		tape_hysteresis_option_values,
 		tape_pad_auto_option_values,
+		tape_output_option_values,
 		tape_rewrite_option_values,
 		tape_rewrite_gap_option_values,
 		tape_rewrite_leader_option_values,

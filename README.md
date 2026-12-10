@@ -50,6 +50,7 @@ Default selections are shown in bold.
 | Option | Values | Description |
 | --- | --- | --- |
 | Fast Tape Loading | **On**, Off | Enable XRoar's fast cassette loader. Reload content to apply |
+| Tape Output | **Off**, On | Enable cassette output; save changes as a patch for CAS content or as a separate CAS file otherwise. Reload content to apply |
 | Tape Pan | 0%-100% in 5% steps (**50%**) | Balance cassette signal between left and right channels. Reload content to apply |
 | Tape Read Hysteresis | 0%-20% in 1% steps (**1%**) | Set cassette read hysteresis. Reload content to apply |
 | Automatic Tape Leader Padding | **On**, Off | Work around abbreviated cassette leaders; update applies while running |
@@ -62,6 +63,18 @@ Default selections are shown in bold.
 | Auto-detect Single-density Disks | **On**, Off | Detect 10-sector-per-track disks. Reload content to apply |
 | Audio Channel | **Stereo**, Mono | Stereo preserves left/right output; Mono downmixes to identical left/right callback channels. Reload content to apply |
 | Audio Latency | Low, **Normal**, High | Low uses a 4096-frame queue, Normal uses 16384 frames, and High uses 32768 frames. Reload content to apply |
+
+To save to cassette, enable **Tape Output** and reload the content (or restart
+without content). Use the emulated computer's normal cassette save command.
+For CAS content, recordings are appended to a working copy and saved as
+`<content filename>.lrxpatch` in the frontend's save directory; the original
+CAS file remains unchanged. Load the original CAS again to reapply the patch,
+then use the emulated computer's normal cassette load command. For other content
+the output is `<content filename>.save.cas`, or `no-content.save.cas` for a
+no-content session; open that CAS file as content to load recordings. A message
+shows where changes are saved.
+Resetting or unloading the core closes the output tape; a reset reattaches it
+for further saves. Keep the patch or output file to retain the recordings.
 
 ### TV & Picture
 

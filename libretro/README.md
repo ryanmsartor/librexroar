@@ -37,6 +37,15 @@ leader padding, tape rewrite mode, rewrite gap, and rewrite leader. Pan and
 hysteresis are startup/load settings; leader padding and rewrite mode are
 also applied while running.
 
+**Tape Output** defaults to Off. With CAS content, the core appends recordings
+to a temporary copy and stores differences as `<content filename>.lrxpatch` in
+the frontend save directory, preserving the original. Reload the original CAS
+to reapply the patch. For other content, output goes to a separate
+`<content filename>.save.cas`, or `no-content.save.cas` without content; open
+that output file as content to load it. The output is closed on reset or
+unload and reattached after reset; an on-screen message reports the path or an
+error. If saving a patch fails, the temporary tape is retained for recovery.
+
 Starting the core without content boots XRoar into BASIC. The existing Machine,
 RAM Size, and CPU Type options apply; Auto uses XRoar's first working profile
 and searches firmware in the frontend system directory. No default cartridge

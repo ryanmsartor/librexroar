@@ -41,8 +41,19 @@ static bool smoke_auto_machine = false;
 static const char *smoke_dos_cart = "BASIC";
 static const char *smoke_osk_opacity;
 static bool smoke_toggle_osk;
+static bool smoke_tape_output;
+static bool smoke_tape_output_attached;
+static char smoke_tape_output_path[4096];
+static char smoke_tape_base_path[4096];
+static char smoke_tape_changed_path[4096];
+static char smoke_tape_patch_path[4096];
 
 static void smoke_cleanup(void) {
+	if (smoke_tape_output_path[0])
+		unlink(smoke_tape_output_path);
+	if (smoke_tape_base_path[0]) unlink(smoke_tape_base_path);
+	if (smoke_tape_changed_path[0]) unlink(smoke_tape_changed_path);
+	if (smoke_tape_patch_path[0]) unlink(smoke_tape_patch_path);
 	if (smoke_d64_1_path[0]) {
 		unlink(smoke_d64_1_path);
 		smoke_d64_1_path[0] = '\0';
@@ -79,7 +90,11 @@ static bool smoke_environment(unsigned command, void *data) {
 	case RETRO_ENVIRONMENT_SET_GEOMETRY:
 	case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO:
 	case RETRO_ENVIRONMENT_SET_MESSAGE:
+		return true;
 	case RETRO_ENVIRONMENT_SET_MESSAGE_EXT:
+		if (data && (strstr(((struct retro_message_ext *)data)->msg, "Tape output: ") ||
+			     strstr(((struct retro_message_ext *)data)->msg, "Tape changes: ")))
+			smoke_tape_output_attached = true;
 		return true;
 	case RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE:
 		smoke_disk_control = data;
@@ -90,7 +105,9 @@ static bool smoke_environment(unsigned command, void *data) {
 		if (!data)
 			return false;
 		struct retro_variable *variable = data;
-		if (strcmp(variable->key, "xroar_osk_opacity") == 0)
+		if (strcmp(variable->key, "xroar_tape_output") == 0)
+			variable->value = smoke_tape_output ? "On" : "Off";
+		else if (strcmp(variable->key, "xroar_osk_opacity") == 0)
 			variable->value = smoke_osk_opacity;
 		else if (strcmp(variable->key, "xroar_machine") == 0)
 			variable->value = smoke_auto_machine ? "Auto" : "Dragon 64";
@@ -145,7 +162,7 @@ static bool smoke_environment(unsigned command, void *data) {
 		return true;
 	case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
 		if (data)
-			*(const char **)data = "/tmp";
+			*(const char **)data = smoke_system_directory;
 		return true;
 	default:
 		return false;
@@ -270,6 +287,8 @@ int main(int argc, char **argv) {
 	retro_get_memory_size_fn get_memory_size;
 	void (*draw_overlay)(uint32_t *, unsigned, unsigned);
 	void (*read_input_options)(void);
+	bool (*write_patch)(const char *, const char *, const char *);
+	bool (*apply_patch)(const char *, const char *, char *, size_t);
 
 	REQUIRE_SYMBOL(handle, retro_set_environment, set_environment);
 	REQUIRE_SYMBOL(handle, retro_set_video_refresh, set_video_refresh);
@@ -296,6 +315,8 @@ int main(int argc, char **argv) {
 	REQUIRE_SYMBOL(handle, retro_get_memory_size, get_memory_size);
 	REQUIRE_SYMBOL(handle, libretro_input_draw_overlay, draw_overlay);
 	REQUIRE_SYMBOL(handle, libretro_input_read_options, read_input_options);
+	REQUIRE_SYMBOL(handle, disk_patch_write, write_patch);
+	REQUIRE_SYMBOL(handle, disk_patch_apply, apply_patch);
 
 	set_environment(smoke_environment);
 	set_video_refresh(smoke_video_refresh);
@@ -376,10 +397,35 @@ disk_smoke_complete:
 		dlclose(handle);
 		return 1;
 	}
+	if (snprintf(smoke_tape_output_path, sizeof(smoke_tape_output_path),
+		     "%s/no-content.save.cas", smoke_system_directory) >= (int)sizeof(smoke_tape_output_path)) {
+		fprintf(stderr, "tape output path is too long\n");
+		return 1;
+	}
+	static const unsigned char tape_fixture[] = { 0x55, 0x55, 0x3c, 0x00 };
+	FILE *tape_file = fopen(smoke_tape_output_path, "wb");
+	if (!tape_file || fwrite(tape_fixture, 1, sizeof(tape_fixture), tape_file) != sizeof(tape_fixture) ||
+	    fclose(tape_file) != 0) {
+		fprintf(stderr, "could not create tape fixture\n");
+		return 1;
+	}
+	smoke_tape_output = true;
 	if (!load_game(NULL)) {
 		fprintf(stderr, "retro_load_game(NULL) did not start no-game mode\n");
 		deinit();
 		dlclose(handle);
+		return 1;
+	}
+	if (!smoke_tape_output_attached) {
+		fprintf(stderr, "tape output was not attached\n");
+		return 1;
+	}
+	reset();
+	tape_file = fopen(smoke_tape_output_path, "rb");
+	unsigned char tape_readback[sizeof(tape_fixture)];
+	if (!tape_file || fread(tape_readback, 1, sizeof(tape_readback), tape_file) != sizeof(tape_readback) ||
+	    memcmp(tape_fixture, tape_readback, sizeof(tape_fixture)) != 0 || fclose(tape_file) != 0) {
+		fprintf(stderr, "reset did not preserve existing tape output\n");
 		return 1;
 	}
 	/* Composite onto a known background, including the overlapping key and panel. */
@@ -542,6 +588,57 @@ save_state_success:
 	unserialize(NULL, 0);
 	serialize(NULL, 0);
 	unload_game();
+	if (snprintf(smoke_tape_base_path, sizeof(smoke_tape_base_path), "%s/game.cas", smoke_system_directory) >= (int)sizeof(smoke_tape_base_path) ||
+	    snprintf(smoke_tape_changed_path, sizeof(smoke_tape_changed_path), "%s/changed.cas", smoke_system_directory) >= (int)sizeof(smoke_tape_changed_path) ||
+	    snprintf(smoke_tape_patch_path, sizeof(smoke_tape_patch_path), "%s/game.cas.lrxpatch", smoke_system_directory) >= (int)sizeof(smoke_tape_patch_path)) {
+		fprintf(stderr, "tape fixture path is too long\n");
+		return 1;
+	}
+	static const uint8_t original_cas[] = { 0x55, 0x55, 0x3c, 0, 0 };
+	static const uint8_t changed_cas[] = { 0x55, 0x55, 0x3c, 0, 0, 0x55, 0x55, 0x3c };
+	FILE *original = fopen(smoke_tape_base_path, "wb");
+	FILE *changed = fopen(smoke_tape_changed_path, "wb");
+	if (!original || !changed ||
+	    fwrite(original_cas, 1, sizeof(original_cas), original) != sizeof(original_cas) ||
+	    fwrite(changed_cas, 1, sizeof(changed_cas), changed) != sizeof(changed_cas) ||
+	    fclose(original) != 0 || fclose(changed) != 0 ||
+	    !write_patch(smoke_tape_base_path, smoke_system_directory, smoke_tape_changed_path)) {
+		fprintf(stderr, "could not prepare patched tape fixture\n");
+		return 1;
+	}
+	struct retro_game_info cassette = { .path = smoke_tape_base_path };
+	smoke_tape_output_attached = false;
+	if (!load_game(&cassette)) {
+		fprintf(stderr, "could not load patched cassette\n");
+		return 1;
+	}
+	if (!smoke_tape_output_attached) {
+		fprintf(stderr, "patched cassette output was not attached\n");
+		return 1;
+	}
+	reset();
+	unload_game();
+	char restored_path[4096];
+	if (!apply_patch(smoke_tape_base_path, smoke_system_directory, restored_path, sizeof(restored_path))) {
+		fprintf(stderr, "could not reapply cassette patch\n");
+		return 1;
+	}
+	uint8_t restored[sizeof(changed_cas)];
+	FILE *restored_file = fopen(restored_path, "rb");
+	original = fopen(smoke_tape_base_path, "rb");
+	uint8_t original_read[sizeof(original_cas)];
+	bool tape_ok = restored_file && original &&
+		fread(restored, 1, sizeof(restored), restored_file) == sizeof(restored) &&
+		memcmp(restored, changed_cas, sizeof(restored)) == 0 &&
+		fread(original_read, 1, sizeof(original_read), original) == sizeof(original_read) &&
+		memcmp(original_read, original_cas, sizeof(original_read)) == 0;
+	if (restored_file) fclose(restored_file);
+	if (original) fclose(original);
+	unlink(restored_path);
+	if (!tape_ok) {
+		fprintf(stderr, "cassette patch or original was not preserved\n");
+		return 1;
+	}
 	deinit();
 
 	if (dlclose(handle) != 0) {
