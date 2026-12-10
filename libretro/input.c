@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "libretro_internal.h"
+#include "osk_blend.h"
 #include "src/keyboard.h"
 #include "src/xroar.h"
 
@@ -1174,15 +1175,7 @@ void libretro_input_draw_overlay(uint32_t *frame, unsigned width, unsigned heigh
 		for (unsigned y = 0; y < overlay_height; ++y) {
 			uint32_t *dst = destination + (destination_y + y) * width;
 			const uint32_t *src = overlay + y * width;
-			for (unsigned x = 0; x < width; ++x) {
-				uint32_t pixel = 0xff000000;
-				for (unsigned shift = 0; shift < 24; shift += 8) {
-					unsigned foreground = (src[x] >> shift) & 0xff;
-					unsigned background = (dst[x] >> shift) & 0xff;
-					pixel |= ((foreground * alpha + background * (100 - alpha)) / 100) << shift;
-				}
-				dst[x] = pixel;
-			}
+			libretro_osk_blend(dst, src, width, alpha);
 		}
 	}
 }

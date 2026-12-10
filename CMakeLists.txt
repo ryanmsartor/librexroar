@@ -109,6 +109,7 @@ set(LIBRETRO_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/state.c")
 set(LIBRETRO_INTERNAL_HEADERS
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/audio_queue.h"
+	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/osk_blend.h"
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/disk_patch.h"
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/libretro_internal.h"
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/video_copy.h"
@@ -132,6 +133,14 @@ add_custom_command(
 add_custom_target(xroar_libretro ALL DEPENDS "${LIBRETRO_CORE}")
 
 enable_testing()
+foreach(blend_target IN ITEMS osk_blend_test osk_blend_scalar_test)
+	add_executable(${blend_target} tests/osk_blend_test.c)
+	target_include_directories(${blend_target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/libretro")
+	target_compile_features(${blend_target} PRIVATE c_std_11)
+	target_compile_options(${blend_target} PRIVATE -Wall -Wextra -Werror)
+	add_test(NAME ${blend_target} COMMAND ${blend_target})
+endforeach()
+target_compile_definitions(osk_blend_scalar_test PRIVATE LIBRETRO_OSK_BLEND_SCALAR)
 add_executable(libretro_core_smoke_test tests/core_smoke_test.c)
 target_include_directories(libretro_core_smoke_test PRIVATE
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro"
