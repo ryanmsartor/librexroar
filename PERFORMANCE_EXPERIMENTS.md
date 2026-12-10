@@ -37,18 +37,5 @@ by themselves.
 | Composite 5-bit settled black/white fast path | ARM64, LTO, pinned 76-cartridge Auto run (900 timed frames after 150 warmup): aggregate CPU time -0.337%, median title +0.159%, 37/76 faster. CoCo -0.468%, CoCo 3 -0.231%, Dragon 64 -0.057% (only 3/13 Dragon titles faster). Sampled frame hashes and randomized complete scanline comparisons matched. | Rejected; the overall change is too small and inconsistent to establish a speedup. |
 | Composite 5-bit uniform 8-pixel fast path | ARM64, non-LTO, same 76-cartridge Auto run: aggregate CPU time +0.239%, median title +0.016%, 37/76 faster. CoCo +0.560%, CoCo 3 -0.122%, Dragon 64 -0.285%. Sampled frame hashes and randomized complete scanline comparisons matched. | Rejected; the mixed-game result did not reproduce the initial pilot gain. |
 | Enable LTO by default in Release builds | Two alternating ARM64 headless pilot pairs per machine showed roughly 2.1% less CPU time for Dragon 32 BASIC, 0.5% less for CoCo Androne, and 0.5% more for CoCo 3 Arkanoid; sampled frame hashes matched. LTO also increased build time. | Inconclusive; keep LTO as the documented build option rather than enabling it by default on this evidence. |
-
-## Benchmark notes
-
-- The 76-ROM Auto set selected CoCo for 47 titles, CoCo 3 for 16, and Dragon 32
-  for 13. Confirm the selected machine from core logs for both variants.
-- With a different installed firmware set, a later Auto sweep selected Dragon 64
-  for those 13 fallback titles. Record firmware context and verify each selected
-  machine instead of assuming fallback results are invariant.
-- A prior CoCo 3-only benchmark does not establish that a shared-path change is
-  safe for Auto. Use Auto and check each machine group separately.
-- For uncapped RetroArch tests, explicitly activate fast-forward and verify it
-  took effect; disabling sync alone is not sufficient. Alternate control and
-  candidate order and reject runs that appear capped.
-- XRoar experiments belong in external patches applied to the staged build
-  copy; keep the `xroar` submodule clean.
+| Palette pair lookup reuse | On a pinned ARM64 non-LTO run of 24 Dragon 32 cassette games (900 timed frames after 150 warmup), a shared duplicate-pair fast path increased aggregate CPU time 0.194%, with 13/24 titles faster; randomized complete scanlines and sampled frame hashes matched. A variant checking the two pairs independently slowed three Dragon game pilots by 0.7–2.9% and also slowed CoCo and CoCo 3 pilots. | Rejected; the initial small pilot benefit did not reproduce across the Dragon games. |
+| Specialize SAM B3–B0 counter fan-out | A non-LTO ARM64 run of 24 Dragon 32 cassette games reduced aggregate CPU time 0.998%, with 16/24 faster. In a 76-cartridge Auto run, CoCo improved 0.742% and Dragon 64 improved 0.819%, but CoCo 3 slowed 1.202%. Sampled frame hashes matched, as did repeated saved-state hashes for three Dragon games. | Rejected because the CoCo 3 group regressed despite not using the modified SAM path. |
