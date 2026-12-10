@@ -31,6 +31,8 @@ typedef unsigned (*retro_get_region_fn)(void);
 typedef void *(*retro_get_memory_data_fn)(unsigned);
 typedef size_t (*retro_get_memory_size_fn)(unsigned);
 
+static struct retro_disk_control_ext_callback *smoke_disk_control;
+
 #define REQUIRE_SYMBOL(handle, name, symbol) \
 	do { \
 		void *address = dlsym(handle, #name); \
@@ -54,6 +56,11 @@ static bool smoke_environment(unsigned command, void *data) {
 	case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO:
 	case RETRO_ENVIRONMENT_SET_MESSAGE:
 	case RETRO_ENVIRONMENT_SET_MESSAGE_EXT:
+		return true;
+	case RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE:
+		smoke_disk_control = data;
+		return true;
+	case RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE:
 		return true;
 	case RETRO_ENVIRONMENT_GET_VARIABLE:
 		if (data)
@@ -188,6 +195,40 @@ int main(int argc, char **argv) {
 	}
 
 	init();
+	if (!smoke_disk_control || smoke_disk_control->get_num_images() != 0 ||
+	    !smoke_disk_control->add_image_index()) {
+		fprintf(stderr, "disk-control interface did not initialize correctly\n");
+		deinit();
+		dlclose(handle);
+		return 1;
+	}
+	struct retro_game_info disk_info = {
+		.path = "/tmp/librexroar-smoke.dsk",
+	};
+	if (smoke_disk_control->get_num_images() != 1)
+		fprintf(stderr, "disk-control image count did not become 1\n");
+	else if (!smoke_disk_control->set_eject_state(true))
+		fprintf(stderr, "disk-control eject callback failed\n");
+	else if (!smoke_disk_control->replace_image_index(0, &disk_info))
+		fprintf(stderr, "disk-control replace-image callback failed\n");
+	else if (!smoke_disk_control->set_image_index(0))
+		fprintf(stderr, "disk-control set-image-index callback failed\n");
+	else if (!smoke_disk_control->set_eject_state(false))
+		fprintf(stderr, "disk-control close callback failed\n");
+	else if (smoke_disk_control->get_image_index() != 0)
+		fprintf(stderr, "disk-control image index did not become 0\n");
+	else if (!smoke_disk_control->set_eject_state(true))
+		fprintf(stderr, "disk-control second eject callback failed\n");
+	else if (!smoke_disk_control->replace_image_index(0, NULL))
+		fprintf(stderr, "disk-control remove-image callback failed\n");
+	else if (smoke_disk_control->get_num_images() != 0)
+		fprintf(stderr, "disk-control image count did not return to 0\n");
+	else
+		goto disk_smoke_complete;
+	deinit();
+	dlclose(handle);
+	return 1;
+disk_smoke_complete:
 	struct retro_system_av_info av_info = {0};
 	get_system_av_info(&av_info);
 	if (av_info.geometry.base_width == 0 || av_info.geometry.base_height == 0 ||

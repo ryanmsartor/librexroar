@@ -32,6 +32,13 @@ XRoar's native snapshot format in a fixed-size libretro state buffer. Mounted
 disk images are referenced by filename, so they must remain available at the
 same paths when restoring a state.
 
+Disk images can be loaded directly or swapped through the libretro disk-control
+interface. M3U/M3U8 playlists are also supported. **Disk Write Back** saves
+modified in-memory disk images to their backing files, and the OS-9 and
+single-density detection options control XRoar's disk geometry handling.
+**Disk Write Protect** prevents the emulated controller from modifying mounted
+disk images.
+
 The adapter is split by responsibility: `libretro.c` owns the libretro
 lifecycle and content loading; `options.c`, `input.c`, `video.c`, `audio.c`,
 and `state.c` own core options, input, video, audio, and save states

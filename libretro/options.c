@@ -5,7 +5,7 @@
 
 #include "libretro_internal.h"
 
-#define CORE_BASE_OPTION_COUNT 15
+#define CORE_BASE_OPTION_COUNT 19
 #define CORE_OPTION_COUNT (CORE_BASE_OPTION_COUNT + LIBRETRO_INPUT_TARGET_COUNT + \
 			   LIBRETRO_ANALOG_STICK_COUNT)
 #define TUNING_VALUE_COUNT 21
@@ -56,6 +56,34 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 		.key = "xroar_fast_tape_loading",
 		.desc = "Fast Tape Loading",
 		.info = "Disable if cassette software is incompatible with XRoar's fast loader; applies when content is loaded.",
+		.category_key = "media",
+		.default_value = "On",
+	},
+	{
+		.key = "xroar_disk_write_back",
+		.desc = "Disk Write Back",
+		.info = "Save emulated disk writes to the backing disk image.",
+		.category_key = "media",
+		.default_value = "On",
+	},
+	{
+		.key = "xroar_disk_write_protect",
+		.desc = "Disk Write Protect",
+		.info = "Prevent the emulated disk controller from writing to mounted disk images.",
+		.category_key = "media",
+		.default_value = "Off",
+	},
+	{
+		.key = "xroar_disk_auto_os9",
+		.desc = "Auto-detect OS-9 Disks",
+		.info = "Detect headerless OS-9 JVC disk images when loading disk content.",
+		.category_key = "media",
+		.default_value = "On",
+	},
+	{
+		.key = "xroar_disk_auto_sd",
+		.desc = "Auto-detect Single-density Disks",
+		.info = "Detect single-density 10-sector-per-track disk images when loading disk content.",
 		.category_key = "media",
 		.default_value = "On",
 	},
@@ -232,6 +260,26 @@ static const struct retro_core_option_value tape_loading_option_values[] = {
 	{ "Off", NULL },
 	{ NULL, NULL },
 };
+static const struct retro_core_option_value disk_write_back_option_values[] = {
+	{ "On", NULL },
+	{ "Off", NULL },
+	{ NULL, NULL },
+};
+static const struct retro_core_option_value disk_write_protect_option_values[] = {
+	{ "On", NULL },
+	{ "Off", NULL },
+	{ NULL, NULL },
+};
+static const struct retro_core_option_value disk_auto_os9_option_values[] = {
+	{ "On", NULL },
+	{ "Off", NULL },
+	{ NULL, NULL },
+};
+static const struct retro_core_option_value disk_auto_sd_option_values[] = {
+	{ "On", NULL },
+	{ "Off", NULL },
+	{ NULL, NULL },
+};
 static const struct retro_core_option_value suppress_break_on_escape_option_values[] = {
 	{ "On", NULL }, { "Off", NULL }, { NULL, NULL },
 };
@@ -364,6 +412,10 @@ static void initialize_core_options(void) {
 		ram_size_option_values,
 		cpu_option_values,
 		tape_loading_option_values,
+		disk_write_back_option_values,
+		disk_write_protect_option_values,
+		disk_auto_os9_option_values,
+		disk_auto_sd_option_values,
 		suppress_break_on_escape_option_values,
 		paddle_controls_option_values,
 		paddle_speed_option_values,
@@ -568,6 +620,35 @@ bool libretro_options_fast_tape_loading(void) {
 	fprintf(stderr, "[xroar-libretro] Unknown Fast Tape Loading option '%s'; using On.\n",
 		value);
 	return true;
+}
+
+static bool on_off_option(const char *key, bool default_value) {
+	const char *value = libretro_options_get(key);
+	if (!value)
+		return default_value;
+	if (strcmp(value, "On") == 0)
+		return true;
+	if (strcmp(value, "Off") == 0)
+		return false;
+	fprintf(stderr, "[xroar-libretro] Unknown %s option '%s'; using %s.\n",
+		key, value, default_value ? "On" : "Off");
+	return default_value;
+}
+
+bool libretro_options_disk_write_back(void) {
+	return on_off_option("xroar_disk_write_back", true);
+}
+
+bool libretro_options_disk_write_protect(void) {
+	return on_off_option("xroar_disk_write_protect", false);
+}
+
+bool libretro_options_disk_auto_os9(void) {
+	return on_off_option("xroar_disk_auto_os9", true);
+}
+
+bool libretro_options_disk_auto_sd(void) {
+	return on_off_option("xroar_disk_auto_sd", true);
 }
 
 bool libretro_options_suppress_break_on_escape(void) {

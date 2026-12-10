@@ -102,6 +102,7 @@ set(LIBRETRO_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/input.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/video.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/audio.c"
+	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/disk.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/state.c")
 set(LIBRETRO_INTERNAL_HEADERS
 	"${CMAKE_CURRENT_SOURCE_DIR}/libretro/audio_queue.h"

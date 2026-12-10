@@ -1,6 +1,6 @@
 display_name = "Dragon / Tandy 8-bit Computers (LibReXRoar)"
 authors = "XRoar contributors; Ry"
-supported_extensions = "cas|wav|vdk|dsk|os9|dmk|bin|dgn|cco|hex|s19|k7|sn|ram|rom|ccc|bas|asc|vhd|ide|img"
+supported_extensions = "cas|wav|vdk|dsk|os9|dmk|bin|dgn|cco|hex|s19|k7|sn|ram|rom|ccc|bas|asc|vhd|ide|img|m3u|m3u8"
 corename = "LibReXRoar"
 manufacturer = "Dragon Data|Tandy"
 categories = "Emulator"
@@ -19,7 +19,7 @@ core_options = "true"
 load_subsystem = "false"
 hw_render = "false"
 needs_fullpath = "true"
-disk_control = "false"
+disk_control = "true"
 is_experimental = "true"
 
 # These are alternatives for the supported machine profiles. At least one

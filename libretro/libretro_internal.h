@@ -24,6 +24,10 @@ const char *libretro_options_selected_machine(void);
 const char *libretro_options_ram_size(const char *machine);
 const char *libretro_options_cpu(const char *machine);
 bool libretro_options_fast_tape_loading(void);
+bool libretro_options_disk_write_back(void);
+bool libretro_options_disk_write_protect(void);
+bool libretro_options_disk_auto_os9(void);
+bool libretro_options_disk_auto_sd(void);
 bool libretro_options_suppress_break_on_escape(void);
 const char *libretro_options_system_directory(void);
 bool libretro_options_updated(void);
@@ -62,5 +66,14 @@ void libretro_audio_attach(struct ao_interface *interface);
 void libretro_audio_run(unsigned frame_rate);
 void libretro_audio_clear(void);
 struct module * const *libretro_audio_modules(void);
+
+void libretro_disk_set_environment(retro_environment_t cb);
+void libretro_disk_init(void);
+void libretro_disk_reset(void);
+bool libretro_disk_prepare_playlist(const char *path,
+				    char *disk_path, size_t disk_path_size);
+bool libretro_disk_prepare_content(const char *path);
+void libretro_disk_content_loaded(const char *path);
+void libretro_disk_apply_options(void);
 
 #endif

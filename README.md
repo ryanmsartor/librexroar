@@ -46,6 +46,11 @@ show successful automatic selections.
 **Fast Tape Loading** is enabled by default. Turn it off if cassette software
 does not work with fast loading; the change applies the next time content is
 loaded.
+**Disk Write Back** is enabled by default. Disk eject/swap and M3U playlists
+are supported by the libretro disk-control interface. **Auto-detect OS-9
+Disks** and **Auto-detect Single-density Disks** control XRoar's disk geometry
+detection and apply when disk content is loaded. **Disk Write Protect** is
+off by default and can prevent disk writes at runtime.
 
 ### TV & Picture
 

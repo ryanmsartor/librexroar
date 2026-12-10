@@ -133,6 +133,7 @@ void retro_set_environment(retro_environment_t cb) {
 	libretro_options_set_environment(cb);
 	libretro_input_set_environment(cb);
 	libretro_video_set_environment(cb);
+	libretro_disk_set_environment(cb);
 }
 
 void retro_set_video_refresh(retro_video_refresh_t cb) {
@@ -163,6 +164,7 @@ void retro_init(void) {
 	ui_module_list = libretro_video_ui_modules();
 	libretro_video_init();
 	libretro_input_init();
+	libretro_disk_init();
 }
 
 void retro_deinit(void) {
@@ -174,6 +176,7 @@ void retro_deinit(void) {
 	}
 	libretro_audio_attach(NULL);
 	libretro_video_reset();
+	libretro_disk_reset();
 }
 
 unsigned retro_api_version(void) {
@@ -184,7 +187,7 @@ void retro_get_system_info(struct retro_system_info *info) {
 	*info = (struct retro_system_info){
 		.library_name = "LibReXRoar",
 		.library_version = "v0.2.1 (1.14.0.dev)",
-		.valid_extensions = "cas|wav|vdk|dsk|os9|dmk|bin|dgn|cco|hex|s19|k7|sn|ram|rom|ccc|bas|asc|vhd|ide|img",
+		.valid_extensions = "cas|wav|vdk|dsk|os9|dmk|bin|dgn|cco|hex|s19|k7|sn|ram|rom|ccc|bas|asc|vhd|ide|img|m3u|m3u8",
 		.need_fullpath = true,
 		.block_extract = false,
 	};
@@ -208,10 +211,18 @@ bool retro_load_game(const struct retro_game_info *game) {
 	ui_module_list = libretro_video_ui_modules();
 	ao_module_list = libretro_audio_modules();
 	libretro_input_read_options();
+	char playlist_disk_path[4096];
+	const char *load_path = game->path;
+	if (libretro_disk_prepare_playlist(game->path, playlist_disk_path,
+					   sizeof(playlist_disk_path))) {
+		load_path = playlist_disk_path;
+	} else {
+		libretro_disk_prepare_content(load_path);
+	}
 	char detected_machine[32];
 	const char *machine = libretro_options_selected_machine();
 	bool automatic_machine = machine == NULL;
-	if (!machine && detect_machine(game->path, detected_machine,
+	if (!machine && detect_machine(load_path, detected_machine,
 				       sizeof(detected_machine)))
 		machine = detected_machine;
 	bool machine_determined = machine != NULL;
@@ -230,6 +241,12 @@ bool retro_load_game(const struct retro_game_info *game) {
 	argv[argc++] = "libretro";
 	if (!libretro_options_fast_tape_loading())
 		argv[argc++] = "-no-tape-fast";
+	if (!libretro_options_disk_write_back())
+		argv[argc++] = "-no-disk-write-back";
+	if (!libretro_options_disk_auto_os9())
+		argv[argc++] = "-no-disk-auto-os9";
+	if (!libretro_options_disk_auto_sd())
+		argv[argc++] = "-no-disk-auto-sd";
 	if (machine) {
 		argv[argc++] = "-machine";
 		argv[argc++] = (char *)machine;
@@ -269,7 +286,7 @@ bool retro_load_game(const struct retro_game_info *game) {
 		argv[argc++] = "-rompath";
 		argv[argc++] = (char *)system_dir;
 	}
-	argv[argc++] = (char *)game->path;
+	argv[argc++] = (char *)load_path;
 	argv[argc] = NULL;
 
 	ao_module_list = libretro_audio_modules();
@@ -281,6 +298,7 @@ bool retro_load_game(const struct retro_game_info *game) {
 	notify_auto_machine_selection(automatic_machine, machine_determined);
 	libretro_input_set_active(true);
 	libretro_video_content_loaded();
+	libretro_disk_content_loaded(load_path);
 	libretro_audio_attach(xroar.ao_interface);
 	return true;
 }
@@ -303,6 +321,7 @@ void retro_run(void) {
 	if (libretro_options_updated()) {
 		libretro_input_read_options();
 		libretro_video_apply_options();
+		libretro_disk_apply_options();
 	}
 	libretro_input_run();
 	unsigned frame_rate = libretro_video_frame_rate();
