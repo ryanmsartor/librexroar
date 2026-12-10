@@ -21,12 +21,86 @@
 #include "src/ui.h"
 #include "src/xroar.h"
 
+#define AUTO_FRAMESKIP_ENTER_PERCENT 95
+#define AUTO_FRAMESKIP_EXIT_PERCENT 80
+#define AUTO_FRAMESKIP_ENTER_FRAMES 30
+#define AUTO_FRAMESKIP_EXIT_FRAMES 180
+
 static bool initialized;
 static retro_environment_t environ_cb;
+static struct retro_perf_callback perf_cb;
+static bool perf_timer_available;
+static bool perf_timer_warning_reported;
+static bool frameskip_configured;
+static int configured_frameskip;
+static unsigned adaptive_frameskip;
+static uint64_t frame_time_average_us;
+static bool frame_time_average_initialized;
+static unsigned overload_frame_count;
+static unsigned headroom_frame_count;
 static char tape_output_path[4096];
 static char tape_base_path[4096];
 static char tape_mount_path[4096];
 static bool tape_patch_dirty;
+
+static void configure_frameskip(void) {
+	int selected_frameskip = libretro_options_frameskip();
+	if (frameskip_configured && selected_frameskip == configured_frameskip)
+		return;
+	configured_frameskip = selected_frameskip;
+	frameskip_configured = true;
+	adaptive_frameskip = configured_frameskip > 0 ?
+		(unsigned)configured_frameskip : 0;
+	frame_time_average_us = 0;
+	frame_time_average_initialized = false;
+	overload_frame_count = 0;
+	headroom_frame_count = 0;
+	ui_update_state(-1, ui_tag_frameskip, (int)adaptive_frameskip, NULL);
+	if (configured_frameskip < 0 && !perf_timer_available &&
+	    !perf_timer_warning_reported) {
+		fprintf(stderr,
+			"[xroar-libretro] Auto frameskip requires frontend performance timing; using 0.\n");
+		perf_timer_warning_reported = true;
+	}
+}
+
+static void auto_frameskip_observe(uint64_t elapsed_us, unsigned frame_rate) {
+	if (configured_frameskip >= 0 || !perf_timer_available || frame_rate == 0)
+		return;
+	if (!frame_time_average_initialized) {
+		frame_time_average_us = elapsed_us;
+		frame_time_average_initialized = true;
+	} else {
+		int64_t difference = (int64_t)elapsed_us - (int64_t)frame_time_average_us;
+		frame_time_average_us = (uint64_t)((int64_t)frame_time_average_us + difference / 8);
+	}
+	uint64_t frame_budget_us = 1000000u / frame_rate;
+	if (frame_time_average_us * 100 >=
+	    frame_budget_us * AUTO_FRAMESKIP_ENTER_PERCENT) {
+		overload_frame_count++;
+		headroom_frame_count = 0;
+	} else if (frame_time_average_us * 100 <=
+		   frame_budget_us * AUTO_FRAMESKIP_EXIT_PERCENT) {
+		headroom_frame_count++;
+		overload_frame_count = 0;
+	} else {
+		overload_frame_count = 0;
+		headroom_frame_count = 0;
+	}
+	if (overload_frame_count >= AUTO_FRAMESKIP_ENTER_FRAMES &&
+	    adaptive_frameskip < 5) {
+		adaptive_frameskip++;
+		overload_frame_count = 0;
+		headroom_frame_count = 0;
+		ui_update_state(-1, ui_tag_frameskip, (int)adaptive_frameskip, NULL);
+	} else if (headroom_frame_count >= AUTO_FRAMESKIP_EXIT_FRAMES &&
+		   adaptive_frameskip > 0) {
+		adaptive_frameskip--;
+		overload_frame_count = 0;
+		headroom_frame_count = 0;
+		ui_update_state(-1, ui_tag_frameskip, (int)adaptive_frameskip, NULL);
+	}
+}
 
 static void tape_output_message(const char *message, bool error) {
 	fprintf(stderr, "[xroar-libretro] %s\n", message);
@@ -335,6 +409,9 @@ void retro_set_controller_port_device(unsigned port, unsigned device) {
 
 void retro_init(void) {
 	ui_module_list = libretro_video_ui_modules();
+	perf_timer_available = environ_cb &&
+		environ_cb(RETRO_ENVIRONMENT_GET_PERF_INTERFACE, &perf_cb) &&
+		perf_cb.get_time_usec;
 	libretro_video_init();
 	libretro_input_init();
 	libretro_disk_init();
@@ -356,6 +433,13 @@ void retro_deinit(void) {
 	libretro_audio_attach(NULL);
 	libretro_video_reset();
 	libretro_disk_reset();
+	configured_frameskip = 0;
+	frameskip_configured = false;
+	adaptive_frameskip = 0;
+	frame_time_average_us = 0;
+	frame_time_average_initialized = false;
+	overload_frame_count = 0;
+	headroom_frame_count = 0;
 	tape_output_path[0] = '\0';
 	tape_base_path[0] = '\0';
 	tape_mount_path[0] = '\0';
@@ -515,8 +599,7 @@ static bool start_xroar(const char *machine, bool no_game,
 		return false;
 	xroar_init_finish();
 	initialized = true;
-	ui_update_state(-1, ui_tag_frameskip,
-			(int)libretro_options_frameskip(), NULL);
+	configure_frameskip();
 	libretro_input_set_active(true);
 	libretro_video_content_loaded();
 	if (!no_game && disk_base_path)
@@ -614,8 +697,7 @@ void retro_run(void) {
 		libretro_input_read_options();
 		libretro_video_apply_options();
 		libretro_disk_apply_options();
-		ui_update_state(-1, ui_tag_frameskip,
-				(int)libretro_options_frameskip(), NULL);
+		configure_frameskip();
 		ui_update_state(-1, ui_tag_tape_flag_pad_auto,
 				libretro_options_tape_pad_auto(), NULL);
 		ui_update_state(-1, ui_tag_tape_flag_rewrite,
@@ -624,7 +706,17 @@ void retro_run(void) {
 	libretro_input_run();
 	unsigned frame_rate = libretro_video_frame_rate();
 	libretro_video_begin_frame();
+	retro_time_t frame_start_us = 0;
+	bool measure_frame = configured_frameskip < 0 && perf_timer_available;
+	if (measure_frame)
+		frame_start_us = perf_cb.get_time_usec();
 	xroar_run((int)(EVENT_TICK_RATE / frame_rate));
+	if (measure_frame) {
+		retro_time_t frame_end_us = perf_cb.get_time_usec();
+		if (frame_end_us > frame_start_us)
+			auto_frameskip_observe((uint64_t)(frame_end_us - frame_start_us),
+					       frame_rate);
+	}
 	libretro_video_present();
 	libretro_audio_run(frame_rate);
 	libretro_video_update_system_av_info();

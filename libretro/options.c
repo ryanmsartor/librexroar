@@ -270,7 +270,7 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 	{
 		.key = "xroar_frameskip",
 		.desc = "Frameskip",
-		.info = "Skips video rendering for the selected number of frames between rendered frames. This can reduce video-rendering workload.",
+		.info = "0 renders every frame; 1-5 skip that many frames between rendered frames. Auto starts at 0, increases up to 5 near the frame-time limit, and decreases after sustained headroom. Auto requires frontend timing support.",
 		.category_key = "performance",
 		.default_value = "0",
 	},
@@ -479,7 +479,8 @@ static const struct retro_core_option_value suppress_break_on_escape_option_valu
 };
 static const struct retro_core_option_value frameskip_option_values[] = {
 	{ "0", NULL }, { "1", NULL }, { "2", NULL },
-	{ "3", NULL }, { "4", NULL }, { "5", NULL }, { NULL, NULL },
+	{ "3", NULL }, { "4", NULL }, { "5", NULL }, { "Auto", NULL },
+	{ NULL, NULL },
 };
 static const struct retro_core_option_value osk_opacity_option_values[] = {
 	{ "20%", NULL }, { "40%", NULL }, { "60%", NULL },
@@ -1149,10 +1150,12 @@ bool libretro_options_suppress_break_on_escape(void) {
 	return true;
 }
 
-unsigned libretro_options_frameskip(void) {
+int libretro_options_frameskip(void) {
 	const char *value = libretro_options_get("xroar_frameskip");
 	if (!value)
 		return 0;
+	if (strcmp(value, "Auto") == 0)
+		return -1;
 	char *end = NULL;
 	errno = 0;
 	unsigned long parsed = strtoul(value, &end, 10);
@@ -1162,7 +1165,7 @@ unsigned libretro_options_frameskip(void) {
 			value);
 		return 0;
 	}
-	return (unsigned)parsed;
+	return (int)parsed;
 }
 
 void libretro_options_read_paddle(bool *enabled, int32_t *speed) {
