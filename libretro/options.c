@@ -431,7 +431,7 @@ static const struct retro_core_option_value paddle_controls_option_values[] = {
 	{ "Off", NULL }, { "On", NULL }, { NULL, NULL },
 };
 static const struct retro_core_option_value paddle_speed_option_values[] = {
-	{ "Normal", NULL }, { "Slow", NULL }, { "Fast", NULL }, { NULL, NULL },
+	{ "Slow", NULL }, { "Normal", NULL }, { "Fast", NULL }, { NULL, NULL },
 };
 static const struct retro_core_option_value analog_stick_option_values[] = {
 	{ "Joystick 1 (analog)", NULL },
