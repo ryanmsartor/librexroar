@@ -133,6 +133,11 @@ add_custom_command(
 add_custom_target(xroar_libretro ALL DEPENDS "${LIBRETRO_CORE}")
 
 enable_testing()
+add_executable(video_copy_test tests/video_copy_test.c)
+target_include_directories(video_copy_test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/libretro")
+target_compile_features(video_copy_test PRIVATE c_std_11)
+target_compile_options(video_copy_test PRIVATE -Wall -Wextra -Werror)
+add_test(NAME video_copy_test COMMAND video_copy_test)
 foreach(blend_target IN ITEMS osk_blend_test osk_blend_scalar_test)
 	add_executable(${blend_target} tests/osk_blend_test.c)
 	target_include_directories(${blend_target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/libretro")
