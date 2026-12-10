@@ -7,7 +7,7 @@
 
 #include "libretro_internal.h"
 
-#define CORE_BASE_OPTION_COUNT 36
+#define CORE_BASE_OPTION_COUNT 37
 #define CORE_OPTION_COUNT (CORE_BASE_OPTION_COUNT + LIBRETRO_INPUT_TARGET_COUNT + \
 			   LIBRETRO_ANALOG_STICK_COUNT)
 #define TUNING_VALUE_COUNT 21
@@ -61,6 +61,13 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 		.key = "xroar_ram_init",
 		.desc = "RAM Initialization",
 		.info = "Selects initial RAM contents at power-on; Auto uses the machine profile. Reload content to apply.",
+		.category_key = "machine",
+		.default_value = "Auto",
+	},
+	{
+		.key = "xroar_vdg_type",
+		.desc = "VDG / GIME Type",
+		.info = "6847 and 6847T1 apply to Dragon and classic CoCo; MC-10 always uses 6847. GIME 1986 and 1987 apply to CoCo 3. Auto uses the machine profile. Reload content to apply.",
 		.category_key = "machine",
 		.default_value = "Auto",
 	},
@@ -391,6 +398,14 @@ static const struct retro_core_option_value ram_init_option_values[] = {
 	{ "Random", NULL },
 	{ NULL, NULL },
 };
+static const struct retro_core_option_value vdg_type_option_values[] = {
+	{ "Auto", NULL },
+	{ "MC6847 (Dragon / CoCo / MC-10)", NULL },
+	{ "MC6847T1 (Dragon / CoCo)", NULL },
+	{ "GIME 1986 (CoCo 3)", NULL },
+	{ "GIME 1987 (CoCo 3)", NULL },
+	{ NULL, NULL },
+};
 static const struct retro_core_option_value cpu_option_values[] = {
 	{ "Auto", NULL },
 	{ "6809", NULL },
@@ -664,6 +679,7 @@ static void initialize_core_options(void) {
 		ram_size_option_values,
 		ram_org_option_values,
 		ram_init_option_values,
+		vdg_type_option_values,
 		cpu_option_values,
 		dos_cart_option_values,
 		bas_rom_option_values,
@@ -906,6 +922,27 @@ const char *libretro_options_ram_init(void) {
 			return methods[i].argument;
 	}
 	fprintf(stderr, "[xroar-libretro] Unknown RAM Initialization '%s'; using Auto.\n", value);
+	return NULL;
+}
+
+const char *libretro_options_vdg_type(void) {
+	const char *value = libretro_options_get("xroar_vdg_type");
+	if (!value || strcmp(value, "Auto") == 0)
+		return NULL;
+	static const struct {
+		const char *option;
+		const char *argument;
+	} types[] = {
+		{ "MC6847 (Dragon / CoCo / MC-10)", "6847" },
+		{ "MC6847T1 (Dragon / CoCo)", "6847t1" },
+		{ "GIME 1986 (CoCo 3)", "gime1986" },
+		{ "GIME 1987 (CoCo 3)", "gime1987" },
+	};
+	for (unsigned i = 0; i < sizeof(types) / sizeof(types[0]); ++i) {
+		if (strcmp(value, types[i].option) == 0)
+			return types[i].argument;
+	}
+	fprintf(stderr, "[xroar-libretro] Unknown VDG / GIME Type '%s'; using Auto.\n", value);
 	return NULL;
 }
 

@@ -24,6 +24,7 @@ const char *libretro_options_selected_machine(void);
 const char *libretro_options_ram_size(const char *machine);
 const char *libretro_options_ram_org(void);
 const char *libretro_options_ram_init(void);
+const char *libretro_options_vdg_type(void);
 const char *libretro_options_cpu(const char *machine);
 const char *libretro_options_bas_rom(const char *machine);
 const char *libretro_options_extbas_rom(const char *machine);
