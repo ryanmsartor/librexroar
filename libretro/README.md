@@ -42,6 +42,11 @@ RAM Size, and CPU Type options apply; Auto uses XRoar's first working profile
 and searches firmware in the frontend system directory. No default cartridge
 is attached during no-game startup.
 
+No-game startup can also use the BASIC ROM, Extended BASIC ROM, and 64K BASIC
+ROM aliases exposed in Core Options. These options select XRoar ROM-list
+entries such as `bas10`, `bas13`, `extbas11`, `d64_1`, `d64_2`, `coco3`,
+`coco3p`, and `mc10`. Unsupported aliases are ignored with a log warning.
+
 Disk images can be loaded directly or swapped through the libretro disk-control
 interface. M3U/M3U8 playlists are also supported. **Disk Write Back** saves
 only the differences between the in-memory disk image and the original content

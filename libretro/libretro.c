@@ -246,6 +246,9 @@ bool retro_load_game(const struct retro_game_info *game) {
 	bool machine_determined = machine != NULL;
 	const char *ram_size = libretro_options_ram_size(machine);
 	const char *cpu = libretro_options_cpu(machine);
+	const char *bas_rom = libretro_options_bas_rom(machine);
+	const char *extbas_rom = libretro_options_extbas_rom(machine);
+	const char *altbas_rom = libretro_options_altbas_rom(machine);
 
 	const char *system_dir = libretro_options_system_directory();
 
@@ -299,6 +302,18 @@ bool retro_load_game(const struct retro_game_info *game) {
 	if (ram_size) {
 		argv[argc++] = "-ram";
 		argv[argc++] = (char *)ram_size;
+	}
+	if (bas_rom) {
+		argv[argc++] = "-bas";
+		argv[argc++] = (char *)bas_rom;
+	}
+	if (extbas_rom) {
+		argv[argc++] = "-extbas";
+		argv[argc++] = (char *)extbas_rom;
+	}
+	if (altbas_rom) {
+		argv[argc++] = "-altbas";
+		argv[argc++] = (char *)altbas_rom;
 	}
 	/* XRoar applies pending axis/button specs when the next -joy is parsed. */
 	argv[argc++] = "-joy";

@@ -7,7 +7,7 @@
 
 #include "libretro_internal.h"
 
-#define CORE_BASE_OPTION_COUNT 25
+#define CORE_BASE_OPTION_COUNT 28
 #define CORE_OPTION_COUNT (CORE_BASE_OPTION_COUNT + LIBRETRO_INPUT_TARGET_COUNT + \
 			   LIBRETRO_ANALOG_STICK_COUNT)
 #define TUNING_VALUE_COUNT 21
@@ -53,6 +53,27 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 		.key = "xroar_cpu",
 		.desc = "CPU Type",
 		.info = "Auto uses the machine profile's CPU. XRoar's 6309 emulation is unverified; CPU overrides do not apply to MC-10. Reload content to apply.",
+		.category_key = "machine",
+		.default_value = "Auto",
+	},
+	{
+		.key = "xroar_bas_rom",
+		.desc = "BASIC ROM",
+		.info = "Selects the primary BASIC ROM alias for CoCo or MC-10 profiles. Reload content to apply.",
+		.category_key = "machine",
+		.default_value = "Auto",
+	},
+	{
+		.key = "xroar_extbas_rom",
+		.desc = "Extended BASIC ROM",
+		.info = "Selects the Extended BASIC ROM alias for CoCo, Dragon, or CoCo 3 profiles. Reload content to apply.",
+		.category_key = "machine",
+		.default_value = "Auto",
+	},
+	{
+		.key = "xroar_altbas_rom",
+		.desc = "64K BASIC ROM",
+		.info = "Selects the 64K BASIC ROM alias for Dragon 64 profiles. Reload content to apply.",
 		.category_key = "machine",
 		.default_value = "Auto",
 	},
@@ -301,6 +322,32 @@ static const struct retro_core_option_value cpu_option_values[] = {
 	{ "6309", NULL },
 	{ NULL, NULL },
 };
+static const struct retro_core_option_value bas_rom_option_values[] = {
+	{ "Auto", NULL },
+	{ "bas10", NULL },
+	{ "bas11", NULL },
+	{ "bas12", NULL },
+	{ "bas13", NULL },
+	{ "mc10", NULL },
+	{ NULL, NULL },
+};
+static const struct retro_core_option_value extbas_rom_option_values[] = {
+	{ "Auto", NULL },
+	{ "extbas10", NULL },
+	{ "extbas11", NULL },
+	{ "d32", NULL },
+	{ "d64_1", NULL },
+	{ "d64_2", NULL },
+	{ "coco3", NULL },
+	{ "coco3p", NULL },
+	{ NULL, NULL },
+};
+static const struct retro_core_option_value altbas_rom_option_values[] = {
+	{ "Auto", NULL },
+	{ "d64_1", NULL },
+	{ "d64_2", NULL },
+	{ NULL, NULL },
+};
 static const struct retro_core_option_value tape_loading_option_values[] = {
 	{ "On", NULL },
 	{ "Off", NULL },
@@ -508,6 +555,9 @@ static void initialize_core_options(void) {
 		machine_popup_option_values,
 		ram_size_option_values,
 		cpu_option_values,
+		bas_rom_option_values,
+		extbas_rom_option_values,
+		altbas_rom_option_values,
 		tape_loading_option_values,
 		tape_pan_option_values,
 		tape_hysteresis_option_values,
@@ -718,6 +768,90 @@ const char *libretro_options_cpu(const char *machine) {
 	if (strcmp(value, "6309") == 0)
 		return "6309";
 	fprintf(stderr, "[xroar-libretro] Unknown CPU option '%s'; using Auto.\n", value);
+	return NULL;
+}
+
+static bool is_coco_profile(const char *machine) {
+	return machine && (strcmp(machine, "coco") == 0 ||
+			   strcmp(machine, "cocous") == 0 ||
+			   strcmp(machine, "coco2b") == 0 ||
+			   strcmp(machine, "coco2bus") == 0);
+}
+
+static bool is_dragon_profile(const char *machine) {
+	return machine && (strcmp(machine, "dragon32") == 0 ||
+			   strcmp(machine, "dragon64") == 0);
+}
+
+static bool is_coco3_profile(const char *machine) {
+	return machine && (strcmp(machine, "coco3") == 0 ||
+			   strcmp(machine, "coco3p") == 0);
+}
+
+const char *libretro_options_bas_rom(const char *machine) {
+	const char *value = libretro_options_get("xroar_bas_rom");
+	if (!value || strcmp(value, "Auto") == 0)
+		return NULL;
+
+	bool cocobasic = strcmp(value, "bas10") == 0 ||
+			 strcmp(value, "bas11") == 0 ||
+			 strcmp(value, "bas12") == 0 ||
+			 strcmp(value, "bas13") == 0;
+	if (machine && is_coco_profile(machine) && cocobasic)
+		return value;
+	if (machine && strcmp(machine, "mc10") == 0 &&
+	    strcmp(value, "mc10") == 0)
+		return value;
+	if (!machine)
+		return value;
+
+	fprintf(stderr,
+		"[xroar-libretro] BASIC ROM '%s' is not supported by machine '%s'; using the profile default.\n",
+		value, machine);
+	return NULL;
+}
+
+const char *libretro_options_extbas_rom(const char *machine) {
+	const char *value = libretro_options_get("xroar_extbas_rom");
+	if (!value || strcmp(value, "Auto") == 0)
+		return NULL;
+
+	bool cocobasic = strcmp(value, "extbas10") == 0 ||
+			 strcmp(value, "extbas11") == 0;
+	bool dragonbasic = strcmp(value, "d32") == 0 ||
+			   strcmp(value, "d64_1") == 0 ||
+			   strcmp(value, "d64_2") == 0;
+	bool coco3basic = strcmp(value, "coco3") == 0 ||
+			  strcmp(value, "coco3p") == 0;
+	if (machine && is_coco_profile(machine) && cocobasic)
+		return value;
+	if (machine && is_dragon_profile(machine) && dragonbasic)
+		return value;
+	if (machine && is_coco3_profile(machine) && coco3basic)
+		return value;
+	if (!machine)
+		return value;
+
+	fprintf(stderr,
+		"[xroar-libretro] Extended BASIC ROM '%s' is not supported by machine '%s'; using the profile default.\n",
+		value, machine);
+	return NULL;
+}
+
+const char *libretro_options_altbas_rom(const char *machine) {
+	const char *value = libretro_options_get("xroar_altbas_rom");
+	if (!value || strcmp(value, "Auto") == 0)
+		return NULL;
+	if (machine && strcmp(machine, "dragon64") == 0 &&
+	    (strcmp(value, "d64_1") == 0 || strcmp(value, "d64_2") == 0))
+		return value;
+	if (!machine &&
+	    (strcmp(value, "d64_1") == 0 || strcmp(value, "d64_2") == 0))
+		return value;
+
+	fprintf(stderr,
+		"[xroar-libretro] 64K BASIC ROM '%s' is not supported by machine '%s'; using the profile default.\n",
+		value, machine ? machine : "Auto");
 	return NULL;
 }
 

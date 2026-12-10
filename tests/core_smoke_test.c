@@ -92,6 +92,12 @@ static bool smoke_environment(unsigned command, void *data) {
 			variable->value = "Auto";
 		else if (strcmp(variable->key, "xroar_cpu") == 0)
 			variable->value = "Auto";
+		else if (strcmp(variable->key, "xroar_bas_rom") == 0)
+			variable->value = "Auto";
+		else if (strcmp(variable->key, "xroar_extbas_rom") == 0)
+			variable->value = "d64_1";
+		else if (strcmp(variable->key, "xroar_altbas_rom") == 0)
+			variable->value = "d64_2";
 		else if (strcmp(variable->key, "xroar_fast_tape_loading") == 0)
 			variable->value = "On";
 		else if (strcmp(variable->key, "xroar_tape_pan") == 0)

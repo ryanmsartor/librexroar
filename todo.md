@@ -18,6 +18,13 @@
 ### Cassette
 - [x] Expose tape pan, hysteresis, automatic leader padding, and rewrite settings.
 - [ ] Expose cassette tape output controls.
+  - [ ] Add a save-directory output filename derived from the loaded cassette or content.
+  - [ ] Add play/pause, motor, rewind, and stop controls that map to XRoar tape UI tags.
+  - [ ] Add tape input/output attachment actions and expose input/output filenames.
+  - [ ] Support `-tape-write FILE` and `-tape-ao-rate HZ`.
+  - [ ] Flush and close tape output when ejecting, resetting, unloading, or replacing content.
+  - [ ] Add disk-control-like UI callbacks for output state and progress, if practical.
+  - [ ] Add built-core tests for output opening, state changes, and clean teardown.
 
 ### Video
 - [ ] Add monochrome and inverted-text settings.
@@ -29,7 +36,7 @@
 - [ ] Expose optional audio format, channel, and buffer settings.
 
 ### Machine and hardware
-- [ ] Expose BASIC/Extended BASIC ROM selections.
+- [x] Expose BASIC/Extended BASIC ROM selections.
 - [ ] Expose RAM organization and initialization settings.
 - [ ] Expose VDG type and keyboard-layout settings.
 - [ ] Expose machine cartridges, MPI, Becker, and DOS options.
