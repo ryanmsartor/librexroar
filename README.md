@@ -57,6 +57,12 @@ content file. Patch filenames use the original filename plus `.lrxpatch`
 (for example, `game.ccc.lrxpatch`). The patch is loaded automatically when the
 content is mounted.
 
+Without game content, LibReXRoar starts XRoar's BASIC prompt. The existing
+**Machine**, **RAM Size**, and **CPU Type** options select the startup machine
+and hardware profile. With **Machine = Auto**, XRoar selects the first machine
+for which it can find a working firmware set. Firmware is searched in the
+frontend system directory.
+
 ### TV & Picture
 
 Adjust the TV input, composite rendering, picture area, brightness, contrast,

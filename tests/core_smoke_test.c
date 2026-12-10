@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include <dlfcn.h>
+#include <stdlib.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "libretro.h"
 
@@ -32,6 +34,24 @@ typedef void *(*retro_get_memory_data_fn)(unsigned);
 typedef size_t (*retro_get_memory_size_fn)(unsigned);
 
 static struct retro_disk_control_ext_callback *smoke_disk_control;
+static char smoke_system_directory[4096];
+static char smoke_d64_1_path[4096];
+static char smoke_d64_2_path[4096];
+
+static void smoke_cleanup(void) {
+	if (smoke_d64_1_path[0]) {
+		unlink(smoke_d64_1_path);
+		smoke_d64_1_path[0] = '\0';
+	}
+	if (smoke_d64_2_path[0]) {
+		unlink(smoke_d64_2_path);
+		smoke_d64_2_path[0] = '\0';
+	}
+	if (smoke_system_directory[0]) {
+		rmdir(smoke_system_directory);
+		smoke_system_directory[0] = '\0';
+	}
+}
 
 #define REQUIRE_SYMBOL(handle, name, symbol) \
 	do { \
@@ -63,16 +83,35 @@ static bool smoke_environment(unsigned command, void *data) {
 	case RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE:
 		return true;
 	case RETRO_ENVIRONMENT_GET_VARIABLE:
-		if (data)
-			((struct retro_variable *)data)->value = NULL;
-		return false;
+		if (!data)
+			return false;
+		struct retro_variable *variable = data;
+		if (strcmp(variable->key, "xroar_machine") == 0)
+			variable->value = "Dragon 64";
+		else if (strcmp(variable->key, "xroar_ram_size") == 0)
+			variable->value = "Auto";
+		else if (strcmp(variable->key, "xroar_cpu") == 0)
+			variable->value = "Auto";
+		else if (strcmp(variable->key, "xroar_fast_tape_loading") == 0)
+			variable->value = "On";
+		else if (strcmp(variable->key, "xroar_disk_write_back") == 0)
+			variable->value = "On";
+		else if (strcmp(variable->key, "xroar_disk_write_protect") == 0)
+			variable->value = "Off";
+		else if (strcmp(variable->key, "xroar_disk_auto_os9") == 0)
+			variable->value = "On";
+		else if (strcmp(variable->key, "xroar_disk_auto_sd") == 0)
+			variable->value = "On";
+		else
+			variable->value = NULL;
+		return variable->value != NULL;
 	case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
 		if (data)
 			*(bool *)data = false;
 		return true;
 	case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
 		if (data)
-			*(const char **)data = NULL;
+			*(const char **)data = smoke_system_directory;
 		return true;
 	case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
 		if (data)
@@ -116,6 +155,58 @@ static int16_t smoke_input_state(unsigned port, unsigned device,
 int main(int argc, char **argv) {
 	if (argc != 2) {
 		fprintf(stderr, "usage: %s /path/to/librexroar_libretro.so\n", argv[0]);
+		return 1;
+	}
+
+	char system_directory_template[] =
+		"/tmp/librexroar-smoke-system-XXXXXX";
+	char *system_directory = mkdtemp(system_directory_template);
+	if (!system_directory) {
+		fprintf(stderr, "could not create smoke firmware directory\n");
+		return 1;
+	}
+	if (snprintf(smoke_system_directory, sizeof(smoke_system_directory),
+		     "%s", system_directory) < 0 ||
+	    (size_t)snprintf(smoke_system_directory,
+			     sizeof(smoke_system_directory),
+			     "%s", system_directory) >=
+		    sizeof(smoke_system_directory)) {
+		rmdir(system_directory);
+		fprintf(stderr, "smoke firmware directory path is too long\n");
+		return 1;
+	}
+	if (snprintf(smoke_d64_1_path, sizeof(smoke_d64_1_path),
+		     "%s/d64_1.rom", system_directory) < 0 ||
+	    (size_t)snprintf(smoke_d64_1_path,
+			     sizeof(smoke_d64_1_path),
+			     "%s/d64_1.rom", system_directory) >=
+		    sizeof(smoke_d64_1_path) ||
+	    snprintf(smoke_d64_2_path, sizeof(smoke_d64_2_path),
+		     "%s/d64_2.rom", system_directory) < 0 ||
+	    (size_t)snprintf(smoke_d64_2_path,
+			     sizeof(smoke_d64_2_path),
+			     "%s/d64_2.rom", system_directory) >=
+		    sizeof(smoke_d64_2_path)) {
+		rmdir(system_directory);
+		fprintf(stderr, "smoke firmware path is too long\n");
+		return 1;
+	}
+	atexit(smoke_cleanup);
+	FILE *firmware1 = fopen(smoke_d64_1_path, "wb");
+	FILE *firmware2 = fopen(smoke_d64_2_path, "wb");
+	uint8_t d64_rom[16384] = {0};
+	if (!firmware1 || !firmware2 ||
+	    fwrite(d64_rom, 1, sizeof(d64_rom), firmware1) !=
+		    sizeof(d64_rom) ||
+	    fclose(firmware1) != 0 ||
+	    fwrite(d64_rom, 1, sizeof(d64_rom), firmware2) !=
+		    sizeof(d64_rom) ||
+	    fclose(firmware2) != 0) {
+		if (firmware1)
+			fclose(firmware1);
+		if (firmware2)
+			fclose(firmware2);
+		fprintf(stderr, "could not create smoke Dragon 64 firmware\n");
 		return 1;
 	}
 
@@ -253,8 +344,8 @@ disk_smoke_complete:
 		dlclose(handle);
 		return 1;
 	}
-	if (load_game(NULL)) {
-		fprintf(stderr, "retro_load_game(NULL) unexpectedly succeeded\n");
+	if (!load_game(NULL)) {
+		fprintf(stderr, "retro_load_game(NULL) did not start no-game mode\n");
 		deinit();
 		dlclose(handle);
 		return 1;

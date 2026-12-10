@@ -10,6 +10,7 @@
 - [x] Add built-core tests for disk callback registration.
 - [x] Add disk patch round-trip and repeat-diff tests.
 - [x] Verify filename-only patch naming.
+- [x] Implement no-content startup with existing Machine/RAM/CPU options.
 
 ## Remaining upstream XRoar exposure gaps
 

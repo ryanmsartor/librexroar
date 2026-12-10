@@ -187,7 +187,7 @@ unsigned retro_api_version(void) {
 void retro_get_system_info(struct retro_system_info *info) {
 	*info = (struct retro_system_info){
 		.library_name = "LibReXRoar",
-		.library_version = "v0.2.1 (1.14.0.dev)",
+		.library_version = "v0.3.0 (1.14.0.dev)",
 		.valid_extensions = "cas|wav|vdk|dsk|os9|dmk|bin|dgn|cco|hex|s19|k7|sn|ram|rom|ccc|bas|asc|vhd|ide|img|m3u|m3u8",
 		.need_fullpath = true,
 		.block_extract = false,
@@ -206,33 +206,35 @@ void retro_reset(void) {
 bool retro_load_game(const struct retro_game_info *game) {
 	if (initialized)
 		retro_deinit();
-	if (!game || !game->path)
-		return false;
+	bool no_game = !game || !game->path;
 
 	ui_module_list = libretro_video_ui_modules();
 	ao_module_list = libretro_audio_modules();
 	libretro_input_read_options();
 	char playlist_disk_path[4096];
 	char base_disk_path[4096];
-	if (snprintf(base_disk_path, sizeof(base_disk_path),
-		     "%s", game->path) < 0)
-		return false;
-	const char *load_path = base_disk_path;
-	if (libretro_disk_prepare_playlist(game->path, playlist_disk_path,
-					   sizeof(playlist_disk_path))) {
+	const char *load_path = NULL;
+	if (!no_game) {
 		if (snprintf(base_disk_path, sizeof(base_disk_path),
-			     "%s", playlist_disk_path) < 0)
+			     "%s", game->path) < 0)
 			return false;
+		load_path = base_disk_path;
+		if (libretro_disk_prepare_playlist(game->path, playlist_disk_path,
+						   sizeof(playlist_disk_path))) {
+			if (snprintf(base_disk_path, sizeof(base_disk_path),
+				     "%s", playlist_disk_path) < 0)
+				return false;
+		}
+		libretro_disk_prepare_content(base_disk_path);
+		const char *mounted_path = libretro_disk_mounted_path();
+		if (mounted_path)
+			load_path = mounted_path;
 	}
-	libretro_disk_prepare_content(base_disk_path);
-	const char *mounted_path = libretro_disk_mounted_path();
-	if (mounted_path)
-		load_path = mounted_path;
 	char detected_machine[32];
 	const char *machine = libretro_options_selected_machine();
 	bool automatic_machine = machine == NULL;
-	if (!machine && detect_machine(load_path, detected_machine,
-				       sizeof(detected_machine)))
+	if (!no_game && !machine &&
+	    detect_machine(load_path, detected_machine, sizeof(detected_machine)))
 		machine = detected_machine;
 	bool machine_determined = machine != NULL;
 	const char *ram_size = libretro_options_ram_size(machine);
@@ -256,6 +258,8 @@ bool retro_load_game(const struct retro_game_info *game) {
 		argv[argc++] = "-no-disk-auto-os9";
 	if (!libretro_options_disk_auto_sd())
 		argv[argc++] = "-no-disk-auto-sd";
+	if (no_game)
+		argv[argc++] = "-nodos";
 	if (machine) {
 		argv[argc++] = "-machine";
 		argv[argc++] = (char *)machine;
@@ -295,7 +299,8 @@ bool retro_load_game(const struct retro_game_info *game) {
 		argv[argc++] = "-rompath";
 		argv[argc++] = (char *)system_dir;
 	}
-	argv[argc++] = (char *)load_path;
+	if (load_path)
+		argv[argc++] = (char *)load_path;
 	argv[argc] = NULL;
 
 	ao_module_list = libretro_audio_modules();
@@ -304,10 +309,12 @@ bool retro_load_game(const struct retro_game_info *game) {
 		return false;
 	xroar_init_finish();
 	initialized = true;
-	notify_auto_machine_selection(automatic_machine, machine_determined);
+	if (!no_game)
+		notify_auto_machine_selection(automatic_machine, machine_determined);
 	libretro_input_set_active(true);
 	libretro_video_content_loaded();
-	libretro_disk_content_loaded(base_disk_path);
+	if (!no_game)
+		libretro_disk_content_loaded(base_disk_path);
 	libretro_audio_attach(xroar.ao_interface);
 	return true;
 }

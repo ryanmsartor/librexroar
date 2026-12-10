@@ -32,6 +32,11 @@ XRoar's native snapshot format in a fixed-size libretro state buffer. Mounted
 disk images are referenced by filename, so they must remain available at the
 same paths when restoring a state.
 
+Starting the core without content boots XRoar into BASIC. The existing Machine,
+RAM Size, and CPU Type options apply; Auto uses XRoar's first working profile
+and searches firmware in the frontend system directory. No default cartridge
+is attached during no-game startup.
+
 Disk images can be loaded directly or swapped through the libretro disk-control
 interface. M3U/M3U8 playlists are also supported. **Disk Write Back** saves
 only the differences between the in-memory disk image and the original content
