@@ -3,13 +3,18 @@ A libretro port of the XRoar project
 
 ## Default Controls
 
-- **D-pad / left analog stick:** Move the emulated joystick.
-- **A / B:** Joystick fire buttons.
-- **X / Y / Start:** Emulated N / Y / Enter.
-- **R2:** Hold to fast-forward.
-- **L1/L2/L3 / R1/R3 / right analog stick:** Unassigned.
-- **Select:** Open or dismiss the on-screen keyboard. Use the D-pad to choose a key and A to type it.
-- **Keyboard:** Type directly using your host keyboard.
+| RetroPad control | Default emulated action |
+| --- | --- |
+| D-pad / left analog stick | Move the emulated joystick |
+| A / B | Joystick fire buttons |
+| X / Y | Keyboard N / Y |
+| Start | Keyboard Enter |
+| L1 / L2 | Keyboard 1 / 2 |
+| R2 | Hold to fast-forward |
+| Select | Open or dismiss the on-screen keyboard; D-pad chooses a key and A types it |
+| L3 / R1 / R3 / right analog stick | Unassigned |
+
+| Keyboard | Type directly using the host keyboard |
 
 ## Core Options
 
