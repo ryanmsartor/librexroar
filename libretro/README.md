@@ -88,3 +88,11 @@ Run the video scanline-copy regression test with:
 ```sh
 tests/run-video-copy-test.sh
 ```
+
+Build the core and run the built-core libretro lifecycle smoke test with:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel --target xroar_libretro libretro_core_smoke_test
+ctest --test-dir build --output-on-failure --tests-regex '^core_smoke_test$'
+```

@@ -44,6 +44,18 @@ jobs:
       - name: Check out XRoar submodule
         run: git submodule update --init --recursive
 
+      - name: Build and run host core smoke test
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends autoconf automake
+          cmake -S . -B build-ci -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG"
+          cmake --build build-ci --parallel "$(nproc)" \
+            --target xroar_libretro libretro_core_smoke_test
+          ctest --test-dir build-ci --output-on-failure \
+            --tests-regex '^core_smoke_test$'
+
       - name: Validate release tag
         if: github.event_name == 'workflow_dispatch'
         run: |

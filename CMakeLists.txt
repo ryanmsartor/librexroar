@@ -36,6 +36,13 @@ file(MAKE_DIRECTORY "${XROAR_BUILD_DIR}")
 file(REMOVE_RECURSE "${XROAR_SOURCE_DIR}")
 file(COPY "${XROAR_UPSTREAM_SOURCE_DIR}/" DESTINATION "${XROAR_SOURCE_DIR}")
 file(REMOVE_RECURSE "${XROAR_SOURCE_DIR}/.git")
+execute_process(
+	COMMAND "${GIT_EXECUTABLE}" init -q
+	WORKING_DIRECTORY "${XROAR_SOURCE_DIR}"
+	RESULT_VARIABLE XROAR_GIT_INIT_RESULT)
+if(NOT XROAR_GIT_INIT_RESULT EQUAL 0)
+	message(FATAL_ERROR "Could not initialize the staged XRoar source repository")
+endif()
 foreach(XROAR_PATCH IN LISTS XROAR_PATCHES)
 	set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${XROAR_PATCH}")
 	execute_process(
@@ -118,3 +125,15 @@ add_custom_command(
 		"${CMAKE_CURRENT_SOURCE_DIR}/libretro/BuildCore.cmake"
 	VERBATIM)
 add_custom_target(xroar_libretro ALL DEPENDS "${LIBRETRO_CORE}")
+
+enable_testing()
+add_executable(libretro_core_smoke_test tests/core_smoke_test.c)
+target_include_directories(libretro_core_smoke_test PRIVATE
+	"${CMAKE_CURRENT_SOURCE_DIR}/libretro")
+target_compile_features(libretro_core_smoke_test PRIVATE c_std_11)
+target_compile_options(libretro_core_smoke_test PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(libretro_core_smoke_test PRIVATE ${CMAKE_DL_LIBS})
+add_dependencies(libretro_core_smoke_test xroar_libretro)
+add_test(
+	NAME core_smoke_test
+	COMMAND libretro_core_smoke_test "${LIBRETRO_CORE}")

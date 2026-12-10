@@ -1,0 +1,246 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#include <dlfcn.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "libretro.h"
+
+typedef void (*retro_set_environment_fn)(retro_environment_t);
+typedef void (*retro_set_video_refresh_fn)(retro_video_refresh_t);
+typedef void (*retro_set_audio_sample_fn)(retro_audio_sample_t);
+typedef void (*retro_set_audio_sample_batch_fn)(retro_audio_sample_batch_t);
+typedef void (*retro_set_input_poll_fn)(retro_input_poll_t);
+typedef void (*retro_set_input_state_fn)(retro_input_state_t);
+typedef void (*retro_set_controller_port_device_fn)(unsigned, unsigned);
+typedef void (*retro_init_fn)(void);
+typedef void (*retro_deinit_fn)(void);
+typedef unsigned (*retro_api_version_fn)(void);
+typedef void (*retro_get_system_info_fn)(struct retro_system_info *);
+typedef void (*retro_get_system_av_info_fn)(struct retro_system_av_info *);
+typedef void (*retro_reset_fn)(void);
+typedef void (*retro_run_fn)(void);
+typedef size_t (*retro_serialize_size_fn)(void);
+typedef bool (*retro_serialize_fn)(void *, size_t);
+typedef bool (*retro_unserialize_fn)(const void *, size_t);
+typedef bool (*retro_load_game_fn)(const struct retro_game_info *);
+typedef bool (*retro_load_game_special_fn)(unsigned,
+					   const struct retro_game_info *, size_t);
+typedef void (*retro_unload_game_fn)(void);
+typedef unsigned (*retro_get_region_fn)(void);
+typedef void *(*retro_get_memory_data_fn)(unsigned);
+typedef size_t (*retro_get_memory_size_fn)(unsigned);
+
+#define REQUIRE_SYMBOL(handle, name, symbol) \
+	do { \
+		void *address = dlsym(handle, #name); \
+		const char *error = dlerror(); \
+		if (error) { \
+			fprintf(stderr, "missing libretro symbol %s: %s\n", #name, error); \
+			return 1; \
+		} \
+		memcpy(&(symbol), &address, sizeof(symbol)); \
+	} while (0)
+
+static bool smoke_environment(unsigned command, void *data) {
+	switch (command) {
+	case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2:
+	case RETRO_ENVIRONMENT_SET_CORE_OPTIONS:
+	case RETRO_ENVIRONMENT_SET_VARIABLES:
+	case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:
+	case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
+	case RETRO_ENVIRONMENT_SET_KEYBOARD_CALLBACK:
+	case RETRO_ENVIRONMENT_SET_GEOMETRY:
+	case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO:
+	case RETRO_ENVIRONMENT_SET_MESSAGE:
+	case RETRO_ENVIRONMENT_SET_MESSAGE_EXT:
+		return true;
+	case RETRO_ENVIRONMENT_GET_VARIABLE:
+		if (data)
+			((struct retro_variable *)data)->value = NULL;
+		return false;
+	case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
+		if (data)
+			*(bool *)data = false;
+		return true;
+	case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
+		if (data)
+			*(const char **)data = NULL;
+		return true;
+	default:
+		return false;
+	}
+}
+
+static void smoke_video_refresh(const void *data, unsigned width,
+				unsigned height, size_t pitch) {
+	(void)data;
+	(void)width;
+	(void)height;
+	(void)pitch;
+}
+
+static void smoke_audio_sample(int16_t left, int16_t right) {
+	(void)left;
+	(void)right;
+}
+
+static size_t smoke_audio_sample_batch(const int16_t *data, size_t frames) {
+	(void)data;
+	return frames;
+}
+
+static void smoke_input_poll(void) {
+}
+
+static int16_t smoke_input_state(unsigned port, unsigned device,
+				 unsigned index, unsigned id) {
+	(void)port;
+	(void)device;
+	(void)index;
+	(void)id;
+	return 0;
+}
+
+int main(int argc, char **argv) {
+	if (argc != 2) {
+		fprintf(stderr, "usage: %s /path/to/librexroar_libretro.so\n", argv[0]);
+		return 1;
+	}
+
+	dlerror();
+	void *handle = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
+	if (!handle) {
+		fprintf(stderr, "could not load %s: %s\n", argv[1], dlerror());
+		return 1;
+	}
+
+	retro_set_environment_fn set_environment;
+	retro_set_video_refresh_fn set_video_refresh;
+	retro_set_audio_sample_fn set_audio_sample;
+	retro_set_audio_sample_batch_fn set_audio_sample_batch;
+	retro_set_input_poll_fn set_input_poll;
+	retro_set_input_state_fn set_input_state;
+	retro_set_controller_port_device_fn set_controller_port_device;
+	retro_init_fn init;
+	retro_deinit_fn deinit;
+	retro_api_version_fn api_version;
+	retro_get_system_info_fn get_system_info;
+	retro_get_system_av_info_fn get_system_av_info;
+	retro_reset_fn reset;
+	retro_run_fn run;
+	retro_serialize_size_fn serialize_size;
+	retro_serialize_fn serialize;
+	retro_unserialize_fn unserialize;
+	retro_load_game_fn load_game;
+	retro_load_game_special_fn load_game_special;
+	retro_unload_game_fn unload_game;
+	retro_get_region_fn get_region;
+	retro_get_memory_data_fn get_memory_data;
+	retro_get_memory_size_fn get_memory_size;
+
+	REQUIRE_SYMBOL(handle, retro_set_environment, set_environment);
+	REQUIRE_SYMBOL(handle, retro_set_video_refresh, set_video_refresh);
+	REQUIRE_SYMBOL(handle, retro_set_audio_sample, set_audio_sample);
+	REQUIRE_SYMBOL(handle, retro_set_audio_sample_batch, set_audio_sample_batch);
+	REQUIRE_SYMBOL(handle, retro_set_input_poll, set_input_poll);
+	REQUIRE_SYMBOL(handle, retro_set_input_state, set_input_state);
+	REQUIRE_SYMBOL(handle, retro_set_controller_port_device, set_controller_port_device);
+	REQUIRE_SYMBOL(handle, retro_init, init);
+	REQUIRE_SYMBOL(handle, retro_deinit, deinit);
+	REQUIRE_SYMBOL(handle, retro_api_version, api_version);
+	REQUIRE_SYMBOL(handle, retro_get_system_info, get_system_info);
+	REQUIRE_SYMBOL(handle, retro_get_system_av_info, get_system_av_info);
+	REQUIRE_SYMBOL(handle, retro_reset, reset);
+	REQUIRE_SYMBOL(handle, retro_run, run);
+	REQUIRE_SYMBOL(handle, retro_serialize_size, serialize_size);
+	REQUIRE_SYMBOL(handle, retro_serialize, serialize);
+	REQUIRE_SYMBOL(handle, retro_unserialize, unserialize);
+	REQUIRE_SYMBOL(handle, retro_load_game, load_game);
+	REQUIRE_SYMBOL(handle, retro_load_game_special, load_game_special);
+	REQUIRE_SYMBOL(handle, retro_unload_game, unload_game);
+	REQUIRE_SYMBOL(handle, retro_get_region, get_region);
+	REQUIRE_SYMBOL(handle, retro_get_memory_data, get_memory_data);
+	REQUIRE_SYMBOL(handle, retro_get_memory_size, get_memory_size);
+
+	set_environment(smoke_environment);
+	set_video_refresh(smoke_video_refresh);
+	set_audio_sample(smoke_audio_sample);
+	set_audio_sample_batch(smoke_audio_sample_batch);
+	set_input_poll(smoke_input_poll);
+	set_input_state(smoke_input_state);
+	set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
+	set_controller_port_device(1, RETRO_DEVICE_JOYPAD);
+
+	if (api_version() != RETRO_API_VERSION) {
+		fprintf(stderr, "unexpected libretro API version\n");
+		dlclose(handle);
+		return 1;
+	}
+
+	struct retro_system_info system_info = {0};
+	get_system_info(&system_info);
+	if (!system_info.library_name || strcmp(system_info.library_name, "LibReXRoar") != 0 ||
+	    !system_info.valid_extensions || system_info.need_fullpath != true) {
+		fprintf(stderr, "unexpected retro_get_system_info result\n");
+		dlclose(handle);
+		return 1;
+	}
+
+	init();
+	struct retro_system_av_info av_info = {0};
+	get_system_av_info(&av_info);
+	if (av_info.geometry.base_width == 0 || av_info.geometry.base_height == 0 ||
+	    av_info.geometry.max_width == 0 || av_info.geometry.max_height == 0 ||
+	    av_info.timing.sample_rate == 0.0 || av_info.timing.fps == 0.0) {
+		fprintf(stderr, "invalid retro_get_system_av_info result\n");
+		deinit();
+		dlclose(handle);
+		return 1;
+	}
+	for (unsigned frame = 0; frame < 10; ++frame)
+		run();
+	reset();
+
+	if (serialize_size() == 0) {
+		fprintf(stderr, "retro_serialize_size returned zero\n");
+		deinit();
+		dlclose(handle);
+		return 1;
+	}
+	if (load_game(NULL)) {
+		fprintf(stderr, "retro_load_game(NULL) unexpectedly succeeded\n");
+		deinit();
+		dlclose(handle);
+		return 1;
+	}
+	if (load_game_special(0, NULL, 0)) {
+		fprintf(stderr, "retro_load_game_special unexpectedly succeeded\n");
+		deinit();
+		dlclose(handle);
+		return 1;
+	}
+	if (get_region() != RETRO_REGION_PAL) {
+		fprintf(stderr, "unexpected region\n");
+		deinit();
+		dlclose(handle);
+		return 1;
+	}
+	if (get_memory_data(0) != NULL || get_memory_size(0) != 0) {
+		fprintf(stderr, "unexpected memory interface result\n");
+		deinit();
+		dlclose(handle);
+		return 1;
+	}
+
+	unserialize(NULL, 0);
+	serialize(NULL, 0);
+	unload_game();
+	deinit();
+
+	if (dlclose(handle) != 0) {
+		fprintf(stderr, "could not close libretro core: %s\n", dlerror());
+		return 1;
+	}
+	return 0;
+}
