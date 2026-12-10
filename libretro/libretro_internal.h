@@ -52,12 +52,14 @@ void libretro_video_content_loaded(void);
 void libretro_video_apply_options(void);
 void libretro_video_present(void);
 void libretro_video_get_av_info(struct retro_system_av_info *info);
+unsigned libretro_video_frame_rate(void);
+void libretro_video_update_system_av_info(void);
 struct ui_module * const *libretro_video_ui_modules(void);
 
 void libretro_audio_set_sample(retro_audio_sample_t cb);
 void libretro_audio_set_batch(retro_audio_sample_batch_t cb);
 void libretro_audio_attach(struct ao_interface *interface);
-void libretro_audio_run(void);
+void libretro_audio_run(unsigned frame_rate);
 void libretro_audio_clear(void);
 struct module * const *libretro_audio_modules(void);
 

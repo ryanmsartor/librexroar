@@ -1,10 +1,11 @@
 # XRoar libretro adapter
 
 `libretro.c` provides the basic libretro lifecycle and loads a content file
-through XRoar's existing command line parser. It runs XRoar at 50 frames per
-second, outputs each video viewport at its native width with doubled scanlines
-(up to 736×552 XRGB8888), and streams mixed stereo audio at 44.1 kHz. The
-frontend is notified when the video geometry changes. The Machine core option
+through XRoar's existing command line parser. It follows XRoar's detected
+50/60 Hz video standard, outputs each video viewport at its native width with
+doubled scanlines (up to 736×552 XRGB8888), and streams mixed stereo audio at
+44.1 kHz. The frontend is notified when the video geometry or timing changes.
+The Machine core option
 defaults to Auto, which uses XRoar's ROM metadata to select the required machine
 for recognized ROM cartridges. Unrecognized images fall back to XRoar's first
 working profile based on available system ROMs. Select a specific machine to

@@ -1,0 +1,36 @@
+diff --git a/src/vo_render.h b/src/vo_render.h
+--- a/src/vo_render.h
++++ b/src/vo_render.h
+@@ -330,5 +330,6 @@
+ 	// Current frame rate - used for notifying video module of change
+ 	bool is_60hz;
++	bool native_is_60hz;
+ 
+ 	// Top-left of output buffer; where vo_render_vsync() will return pixel to
+ 	void *buffer;
+@@ -358,6 +359,7 @@
+ 	//     bool is_60hz;  // false = 50Hz, true = 60Hz
+ 
+ 	DELEGATE_T1(void, bool) notify_frame_rate;
++	DELEGATE_T1(void, bool) notify_native_frame_rate;
+ 
+ 	// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+ 
+diff --git a/src/vo_render.c b/src/vo_render.c
+--- a/src/vo_render.c
++++ b/src/vo_render.c
+@@ -1029,7 +1029,13 @@
+ 		return;
+ 	vr->pixel = vr->buffer;
+ 
+-	bool is_60hz = vr->ntsc_scaling && (vr->scanline < 288);
++	bool native_is_60hz = vr->scanline < 288;
++	if (native_is_60hz != vr->native_is_60hz) {
++		vr->native_is_60hz = native_is_60hz;
++		DELEGATE_SAFE_CALL(vr->notify_native_frame_rate, native_is_60hz);
++	}
++
++	bool is_60hz = vr->ntsc_scaling && native_is_60hz;
+ 	if (is_60hz != vr->is_60hz) {
+ 		vr->is_60hz = is_60hz;
+ 		DELEGATE_SAFE_CALL(vr->notify_frame_rate, is_60hz);

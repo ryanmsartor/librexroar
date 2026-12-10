@@ -183,7 +183,7 @@ unsigned retro_api_version(void) {
 void retro_get_system_info(struct retro_system_info *info) {
 	*info = (struct retro_system_info){
 		.library_name = "LibReXRoar",
-		.library_version = "v0.2.0 (1.14.0.dev)",
+		.library_version = "v0.2.1 (1.14.0.dev)",
 		.valid_extensions = "cas|wav|vdk|dsk|os9|dmk|bin|dgn|cco|hex|s19|k7|sn|ram|rom|ccc|bas|asc|vhd|ide|img",
 		.need_fullpath = true,
 		.block_extract = false,
@@ -305,9 +305,11 @@ void retro_run(void) {
 		libretro_video_apply_options();
 	}
 	libretro_input_run();
-	xroar_run(EVENT_MS(20));
+	unsigned frame_rate = libretro_video_frame_rate();
+	xroar_run((int)(EVENT_TICK_RATE / frame_rate));
 	libretro_video_present();
-	libretro_audio_run();
+	libretro_audio_run(frame_rate);
+	libretro_video_update_system_av_info();
 }
 
 void retro_cheat_reset(void) {

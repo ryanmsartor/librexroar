@@ -10,7 +10,7 @@
 #define AUDIO_CHANNELS 2
 #define AUDIO_BLOCK_FRAMES 1024
 #define AUDIO_QUEUE_FRAMES 16384
-#define AUDIO_FRAME_FRAMES 882
+#define AUDIO_MAX_FRAME_FRAMES 882
 
 struct libretro_ao {
 	struct ao_interface public;
@@ -22,7 +22,7 @@ struct libretro_ao {
 
 static retro_audio_sample_t audio_sample_cb;
 static retro_audio_sample_batch_t audio_batch_cb;
-static int16_t audio_frame[AUDIO_FRAME_FRAMES * AUDIO_CHANNELS];
+static int16_t audio_frame[AUDIO_MAX_FRAME_FRAMES * AUDIO_CHANNELS];
 static struct libretro_ao *active_audio;
 
 static void libretro_ao_free(void *sptr);
@@ -94,16 +94,17 @@ static unsigned audio_pop(struct libretro_ao *ao, int16_t *dst, unsigned frames)
 					&ao->queue_frames, dst, frames);
 }
 
-void libretro_audio_run(void) {
+void libretro_audio_run(unsigned frame_rate) {
+	unsigned frame_count = AUDIO_RATE / frame_rate;
 	unsigned available = active_audio ?
-		audio_pop(active_audio, audio_frame, AUDIO_FRAME_FRAMES) : 0;
+		audio_pop(active_audio, audio_frame, frame_count) : 0;
 	for (unsigned i = available * AUDIO_CHANNELS;
-	     i < AUDIO_FRAME_FRAMES * AUDIO_CHANNELS; ++i)
+	     i < frame_count * AUDIO_CHANNELS; ++i)
 		audio_frame[i] = 0;
 	if (audio_batch_cb)
-		(void)audio_batch_cb(audio_frame, AUDIO_FRAME_FRAMES);
+		(void)audio_batch_cb(audio_frame, frame_count);
 	else if (audio_sample_cb)
-		for (unsigned i = 0; i < AUDIO_FRAME_FRAMES; ++i)
+		for (unsigned i = 0; i < frame_count; ++i)
 			audio_sample_cb(audio_frame[i * AUDIO_CHANNELS],
 					audio_frame[i * AUDIO_CHANNELS + 1]);
 }

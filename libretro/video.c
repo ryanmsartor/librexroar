@@ -24,6 +24,8 @@ static unsigned video_width = 640;
 static unsigned video_height = 480;
 static unsigned reported_geometry_width = 640;
 static unsigned reported_geometry_height = 480;
+static unsigned video_frame_rate = 50;
+static bool frame_rate_update_pending;
 static bool video_options_initialized;
 static bool tv_input_initialized;
 static bool unsupported_rgb_warning;
@@ -41,6 +43,15 @@ static void libretro_ui_free(void *sptr);
 static void libretro_vo_free(void *sptr);
 static void libretro_video_set_viewport(void *sptr, int width, int height);
 static void libretro_video_draw(void *sptr);
+
+static void libretro_video_notify_native_frame_rate(void *sptr, bool is_60hz) {
+	(void)sptr;
+	unsigned frame_rate = is_60hz ? 60 : 50;
+	if (video_frame_rate == frame_rate)
+		return;
+	video_frame_rate = frame_rate;
+	frame_rate_update_pending = true;
+}
 
 static struct ui_module libretro_ui_module = {
 	.common = {
@@ -71,6 +82,8 @@ static void *libretro_ui_new(void *cfg) {
 		free(ui);
 		return NULL;
 	}
+	renderer->notify_native_frame_rate = DELEGATE_AS1(
+		void, bool, libretro_video_notify_native_frame_rate, renderer);
 	vo_set_renderer(vo, renderer);
 	vo_render_set_buffer(renderer, render_buffer);
 	renderer->buffer_pitch = renderer->viewport.w;
@@ -301,6 +314,8 @@ void libretro_video_reset(void) {
 	video_height = 480;
 	reported_geometry_width = 640;
 	reported_geometry_height = 480;
+	video_frame_rate = 50;
+	frame_rate_update_pending = false;
 	video_options_initialized = false;
 	tv_input_initialized = false;
 	unsupported_rgb_warning = false;
@@ -328,8 +343,26 @@ void libretro_video_get_av_info(struct retro_system_av_info *info) {
 		.geometry = {
 			640, 480, LIBRETRO_VIDEO_MAX_WIDTH, LIBRETRO_VIDEO_MAX_HEIGHT, 4.0f / 3.0f
 		},
-		.timing = { 50.0, 44100.0 },
+		.timing = { (double)video_frame_rate, 44100.0 },
 	};
+}
+
+unsigned libretro_video_frame_rate(void) {
+	return video_frame_rate;
+}
+
+void libretro_video_update_system_av_info(void) {
+	if (!frame_rate_update_pending)
+		return;
+	frame_rate_update_pending = false;
+	if (!environ_cb)
+		return;
+	struct retro_system_av_info info;
+	libretro_video_get_av_info(&info);
+	if (!environ_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &info))
+		fprintf(stderr,
+			"[xroar-libretro] Frontend does not support updating video timing to %u Hz.\n",
+			video_frame_rate);
 }
 
 struct ui_module * const *libretro_video_ui_modules(void) {
