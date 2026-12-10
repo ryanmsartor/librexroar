@@ -1,6 +1,6 @@
 # Performance Experiment Log
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 
 This log records performance experiments that were rejected or did not show a
 reliable end-to-end benefit. It is not a list of retained optimizations:
@@ -39,3 +39,5 @@ by themselves.
 | Enable LTO by default in Release builds | Two alternating ARM64 headless pilot pairs per machine showed roughly 2.1% less CPU time for Dragon 32 BASIC, 0.5% less for CoCo Androne, and 0.5% more for CoCo 3 Arkanoid; sampled frame hashes matched. LTO also increased build time. | Inconclusive; keep LTO as the documented build option rather than enabling it by default on this evidence. |
 | Palette pair lookup reuse | On a pinned ARM64 non-LTO run of 24 Dragon 32 cassette games (900 timed frames after 150 warmup), a shared duplicate-pair fast path increased aggregate CPU time 0.194%, with 13/24 titles faster; randomized complete scanlines and sampled frame hashes matched. A variant checking the two pairs independently slowed three Dragon game pilots by 0.7–2.9% and also slowed CoCo and CoCo 3 pilots. | Rejected; the initial small pilot benefit did not reproduce across the Dragon games. |
 | Specialize SAM B3–B0 counter fan-out | A non-LTO ARM64 run of 24 Dragon 32 cassette games reduced aggregate CPU time 0.998%, with 16/24 faster. In a 76-cartridge Auto run, CoCo improved 0.742% and Dragon 64 improved 0.819%, but CoCo 3 slowed 1.202%. Sampled frame hashes matched, as did repeated saved-state hashes for three Dragon games. | Rejected because the CoCo 3 group regressed despite not using the modified SAM path. |
+| Inline instruction-breakpoint search | Three alternating baseline/candidate runs for eight Dragon 32 cassette games showed candidate CPU time 0.74% slower overall, with 4/8 faster. CoCo and CoCo 3 pilots were mixed; all sampled frame hashes matched. | Rejected; the small timing differences were inconsistent and did not establish a speedup. |
+| SAM lower-32-KiB fast path | Three paired runs on three Dragon 32 cassette games reduced host instruction counts 2.69%, but increased measured CPU time 5.70%; two Auto-selected CoCo cartridges reduced instructions 0.38% but increased CPU time 1.57%. CoCo 3 instruction counts and frame hashes were unchanged. | Rejected; fewer instructions did not translate into lower CPU time. |
