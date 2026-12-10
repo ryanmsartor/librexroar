@@ -92,6 +92,12 @@ for further saves. Keep the patch or output file to retain the recordings.
 | Saturation | 0-100 in 5-point steps (**50**) | Adjust colour saturation while running |
 | Hue | -175 to 180 in 5-degree steps (**0**) | Adjust composite colour phase while running |
 
+### Performance
+
+| Option | Values | Description |
+| --- | --- | --- |
+| Frameskip | **0**, 1, 2, 3, 4, 5, Auto | 0 renders every frame; 1-5 skip that many frames between rendered frames. Auto increases frameskip up to 5 when emulation stays near its frame-time limit, then decreases it after sustained headroom. Auto requires frontend performance timing support |
+
 ## Sources and licenses
 
 - [XRoar](https://www.6809.org.uk/git/xroar.git) — GPL-3.0-or-later ([license](xroar/COPYING.GPL)); some included components use LGPL-3.0-or-later ([license](xroar/COPYING.LGPL)).
