@@ -213,6 +213,42 @@ static bool smoke_key_pressed(struct keyboard_interface *keyboard, unsigned key)
 	return (keyboard->keyboard_column[point.col] & (1u << point.row)) == 0;
 }
 
+static bool smoke_check_osk_cache(void (*draw)(uint32_t *, unsigned, unsigned),
+				  void (*read_options)(void), unsigned width, unsigned height) {
+	size_t count = (size_t)width * height;
+	uint32_t *opaque = malloc(count * sizeof(*opaque));
+	uint32_t *actual = malloc(count * sizeof(*actual));
+	if (!opaque || !actual) {
+		free(opaque);
+		free(actual);
+		return false;
+	}
+	const uint32_t background = 0xff6496c8;
+	for (size_t i = 0; i < count; ++i)
+		opaque[i] = actual[i] = background;
+	smoke_osk_opacity = "100%";
+	read_options();
+	draw(opaque, width, height);
+	smoke_osk_opacity = "60%";
+	read_options();
+	draw(actual, width, height);
+	bool correct = true;
+	for (size_t i = 0; i < count; ++i) {
+		uint32_t expected = 0xff000000;
+		for (unsigned shift = 0; shift < 24; shift += 8)
+			expected |= ((((opaque[i] >> shift) & 255) * 3 +
+				      ((background >> shift) & 255) * 2) / 5) << shift;
+		if (actual[i] != expected) {
+			fprintf(stderr, "cached OSK mismatch at %ux%u pixel %zu\n", width, height, i);
+			correct = false;
+			break;
+		}
+	}
+	free(opaque);
+	free(actual);
+	return correct;
+}
+
 int main(int argc, char **argv) {
 	if (argc != 2) {
 		fprintf(stderr, "usage: %s /path/to/librexroar_libretro.so\n", argv[0]);
@@ -481,6 +517,7 @@ disk_smoke_complete:
 		return 1;
 	}
 	reset();
+	keyboard = core->keyboard_interface;
 	tape_file = fopen(smoke_tape_output_path, "rb");
 	unsigned char tape_readback[sizeof(tape_fixture)];
 	if (!tape_file || fread(tape_readback, 1, sizeof(tape_readback), tape_file) != sizeof(tape_readback) ||
@@ -525,6 +562,23 @@ disk_smoke_complete:
 			}
 		}
 	}
+	if (!smoke_check_osk_cache(draw_overlay, read_input_options, 200, 200)) return 1;
+	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_B);
+	if (!smoke_check_osk_cache(draw_overlay, read_input_options, 200, 200)) return 1;
+	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_RIGHT);
+	if (!smoke_check_osk_cache(draw_overlay, read_input_options, 200, 200)) return 1;
+	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_UP);
+	for (unsigned i = 0; i < 3; ++i)
+		smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_RIGHT);
+	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_A);
+	if (!smoke_check_osk_cache(draw_overlay, read_input_options, 200, 200) ||
+	    !smoke_check_osk_cache(draw_overlay, read_input_options, 220, 150) ||
+	    !smoke_check_osk_cache(draw_overlay, read_input_options, 200, 200)) return 1;
+	struct dkey_chord saved_chord = keyboard->keymap.unicode_to_dkey['!'];
+	keyboard->keymap.unicode_to_dkey['!'] = (struct dkey_chord){ DSCAN_INVALID, 0 };
+	if (!smoke_check_osk_cache(draw_overlay, read_input_options, 200, 200)) return 1;
+	keyboard->keymap.unicode_to_dkey['!'] = saved_chord;
+	if (!smoke_check_osk_cache(draw_overlay, read_input_options, 200, 200)) return 1;
 	smoke_osk_opacity = NULL;
 	read_input_options();
 	smoke_toggle_osk = true;

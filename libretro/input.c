@@ -1104,39 +1104,69 @@ void libretro_input_draw_overlay(uint32_t *frame, unsigned width, unsigned heigh
 	unsigned destination_y = panel_y;
 	/* Draw the complete keyboard first so overlapping elements have the same opacity. */
 	static uint32_t overlay[LIBRETRO_VIDEO_MAX_WIDTH * overlay_max_height];
+	static struct {
+		bool valid;
+		unsigned width, height, row, column;
+		bool symbols, shift, has_keyboard;
+		struct dkey_chord character_map[DKBD_U_TABLE_SIZE];
+	} cache;
 	bool blend = onscreen_keyboard_opacity < 100 && width <= LIBRETRO_VIDEO_MAX_WIDTH;
+	struct keyboard_interface *keyboard = xroar.keyboard_interface;
+	bool redraw = !blend || !cache.valid || cache.width != width ||
+		cache.height != overlay_height || cache.row != onscreen_keyboard_row ||
+		cache.column != onscreen_keyboard_column ||
+		cache.symbols != onscreen_keyboard_symbols_visible ||
+		cache.shift != onscreen_keyboard_shift_latched ||
+		cache.has_keyboard != (keyboard != NULL) ||
+		(keyboard && memcmp(cache.character_map, keyboard->keymap.unicode_to_dkey,
+				    sizeof(cache.character_map)) != 0);
 	if (blend) {
 		frame = overlay;
 		height = overlay_height;
 		panel_y = 0;
 	}
-	osk_fill(frame, width, height, 0, panel_y, width, panel_height + margin, 0xff101820);
-	osk_text(frame, width, height, margin + 3, panel_y + 7,
-		 onscreen_keyboard_symbols_visible ? "A TYPE B LETTERS" : "A TYPE B SYMBOLS", 0xffffffff);
-	unsigned grid_y = panel_y + 24;
-	for (unsigned row = 0; row < 5; ++row) {
-		for (unsigned col = 0; col < 10; ++col) {
-			unsigned x = margin + col * (tile_width + gap);
-			unsigned y = grid_y + row * (tile_height + gap);
-			bool selected = row == onscreen_keyboard_row && col == onscreen_keyboard_column;
-			bool shifted = row == 4 && col == 4 && onscreen_keyboard_shift_latched;
-			osk_fill(frame, width, height, x, y, tile_width, tile_height,
-				 shifted ? 0xff308060 : selected ? 0xffd08030 : 0xff304050);
-			osk_fill(frame, width, height, x, y, tile_width, 1, 0xff90a0b0);
-			osk_fill(frame, width, height, x, y + tile_height - 1, tile_width, 1,
-				 0xff080c10);
-			const struct libretro_osk_key *key = onscreen_keyboard_symbols_visible && row < 4 ?
-				&onscreen_keyboard_symbols[row][col] : &onscreen_keyboard_keys[row][col];
-			bool unavailable = key->unicode && xroar.keyboard_interface &&
-				xroar.keyboard_interface->keymap.unicode_to_dkey[key->value].dk_key == DSCAN_INVALID &&
-				xroar.keyboard_interface->keymap.unicode_to_dkey[key->value].dk_mod == 0;
-			char character_label[2] = { (char)key->value, '\0' };
-			const char *label = key->unicode ? character_label : key->label;
-			unsigned label_width = (unsigned)strlen(label) * 8 - 2;
-			unsigned label_x = x + (tile_width > label_width ?
-				(tile_width - label_width) / 2 : 1);
-			osk_text(frame, width, height, label_x, y + (tile_height - 10) / 2,
-				 label, unavailable ? 0xff788088 : 0xffffffff);
+	if (redraw) {
+		osk_fill(frame, width, height, 0, panel_y, width, panel_height + margin, 0xff101820);
+		osk_text(frame, width, height, margin + 3, panel_y + 7,
+			 onscreen_keyboard_symbols_visible ? "A TYPE B LETTERS" : "A TYPE B SYMBOLS", 0xffffffff);
+		unsigned grid_y = panel_y + 24;
+		for (unsigned row = 0; row < 5; ++row) {
+			for (unsigned col = 0; col < 10; ++col) {
+				unsigned x = margin + col * (tile_width + gap);
+				unsigned y = grid_y + row * (tile_height + gap);
+				bool selected = row == onscreen_keyboard_row && col == onscreen_keyboard_column;
+				bool shifted = row == 4 && col == 4 && onscreen_keyboard_shift_latched;
+				osk_fill(frame, width, height, x, y, tile_width, tile_height,
+					 shifted ? 0xff308060 : selected ? 0xffd08030 : 0xff304050);
+				osk_fill(frame, width, height, x, y, tile_width, 1, 0xff90a0b0);
+				osk_fill(frame, width, height, x, y + tile_height - 1, tile_width, 1,
+					 0xff080c10);
+				const struct libretro_osk_key *key = onscreen_keyboard_symbols_visible && row < 4 ?
+					&onscreen_keyboard_symbols[row][col] : &onscreen_keyboard_keys[row][col];
+				bool unavailable = key->unicode && xroar.keyboard_interface &&
+					xroar.keyboard_interface->keymap.unicode_to_dkey[key->value].dk_key == DSCAN_INVALID &&
+					xroar.keyboard_interface->keymap.unicode_to_dkey[key->value].dk_mod == 0;
+				char character_label[2] = { (char)key->value, '\0' };
+				const char *label = key->unicode ? character_label : key->label;
+				unsigned label_width = (unsigned)strlen(label) * 8 - 2;
+				unsigned label_x = x + (tile_width > label_width ?
+					(tile_width - label_width) / 2 : 1);
+				osk_text(frame, width, height, label_x, y + (tile_height - 10) / 2,
+					 label, unavailable ? 0xff788088 : 0xffffffff);
+			}
+		}
+		if (blend) {
+			cache.valid = true;
+			cache.width = width;
+			cache.height = overlay_height;
+			cache.row = onscreen_keyboard_row;
+			cache.column = onscreen_keyboard_column;
+			cache.symbols = onscreen_keyboard_symbols_visible;
+			cache.shift = onscreen_keyboard_shift_latched;
+			cache.has_keyboard = keyboard != NULL;
+			if (keyboard)
+				memcpy(cache.character_map, keyboard->keymap.unicode_to_dkey,
+				       sizeof(cache.character_map));
 		}
 	}
 	if (blend) {
