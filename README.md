@@ -25,8 +25,8 @@ Default selections are shown in bold.
 | Option | Values | Description |
 | --- | --- | --- |
 | RetroPad Actions | Any keyboard key or joystick action; defaults shown in [Default Controls](#default-controls) | Map any RetroPad button to an emulated keyboard key, joystick action, fast-forward action, or on-screen keyboard toggle |
-| Left Stick | **Joystick 1 (analog)**, Joystick 2 (analog), Disabled | Route left-stick analog input to joystick 1 or 2, or disable it |
-| Right Stick | Joystick 1 (analog), Joystick 2 (analog), **Disabled** | Route right-stick analog input to joystick 1 or 2, or disable it |
+| Left Stick | **Joystick 1 (analog)**, Joystick 2 (analog), Keyboard: Arrow Keys, Disabled | Route the left stick to joystick 1, joystick 2, or keyboard arrow keys, or disable it |
+| Right Stick | Joystick 1 (analog), Joystick 2 (analog), Keyboard: Arrow Keys, **Disabled** | Route the right stick to joystick 1, joystick 2, or keyboard arrow keys, or disable it |
 | On-Screen Keyboard Opacity | 20%, 40%, 60%, 80%, **100%** | Set the opacity of the on-screen keyboard |
 | Suppress BREAK on Escape | **On**, Off | Ignore Escape instead of sending BREAK to the emulated computer |
 | Paddle Controls | **Off**, On | Enable incremental D-pad and analog-stick paddle controls for both joysticks |

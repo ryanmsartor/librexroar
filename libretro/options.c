@@ -285,14 +285,14 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 	{
 		.key = "xroar_left_stick",
 		.desc = "Left Stick",
-		.info = "Routes left-stick analog input to an emulated joystick.",
+		.info = "Routes the left stick to an emulated joystick or keyboard arrow keys.",
 		.category_key = "controls",
 		.default_value = "Joystick 1 (analog)",
 	},
 	{
 		.key = "xroar_right_stick",
 		.desc = "Right Stick",
-		.info = "Routes right-stick analog input to an emulated joystick.",
+		.info = "Routes the right stick to an emulated joystick or keyboard arrow keys.",
 		.category_key = "controls",
 		.default_value = "Disabled",
 	},
@@ -472,6 +472,7 @@ static const struct retro_core_option_value paddle_speed_option_values[] = {
 static const struct retro_core_option_value analog_stick_option_values[] = {
 	{ "Joystick 1 (analog)", NULL },
 	{ "Joystick 2 (analog)", NULL },
+	{ "Keyboard: Arrow Keys", NULL },
 	{ "Disabled", NULL },
 	{ NULL, NULL },
 };

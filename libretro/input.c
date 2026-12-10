@@ -518,6 +518,8 @@ void libretro_input_read_options(void) {
 			analog_stick_targets[i] = 1;
 		else if (strcmp(value, "Joystick 2 (analog)") == 0)
 			analog_stick_targets[i] = 2;
+		else if (strcmp(value, "Keyboard: Arrow Keys") == 0)
+			analog_stick_targets[i] = 3;
 		else if (strcmp(value, "Disabled") == 0)
 			analog_stick_targets[i] = 0;
 		else {
@@ -564,6 +566,25 @@ static void update_mapped_keyboard_actions(bool enabled) {
 			    (input_actions[action].type == LIBRETRO_INPUT_ACTION_UNICODE ||
 			     input_actions[action].type == LIBRETRO_INPUT_ACTION_SCANCODE))
 				next_counts[action]++;
+		}
+		if (input_state_cb && controller_device[0] != RETRO_DEVICE_NONE) {
+			static const char * const arrow_actions[2][2] = {
+				{ "Keyboard: Left", "Keyboard: Right" },
+				{ "Keyboard: Up", "Keyboard: Down" },
+			};
+			for (unsigned stick = 0; stick < LIBRETRO_ANALOG_STICK_COUNT; ++stick) {
+				if (analog_stick_targets[stick] != 3)
+					continue;
+				for (unsigned axis = 0; axis < 2; ++axis) {
+					int16_t value = input_state_cb(0, RETRO_DEVICE_ANALOG, stick,
+						axis ? RETRO_DEVICE_ID_ANALOG_Y : RETRO_DEVICE_ID_ANALOG_X);
+					if (value <= -8192 || value >= 8192) {
+						int action = find_input_action(arrow_actions[axis][value > 0]);
+						if (action >= 0)
+							next_counts[action]++;
+					}
+				}
+			}
 		}
 	}
 	for (unsigned i = 0; i < input_action_count; ++i) {
