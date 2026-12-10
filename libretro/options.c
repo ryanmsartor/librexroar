@@ -1,15 +1,19 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Owns frontend core-option definitions, registration, and lookup. */
+#include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "libretro_internal.h"
 
-#define CORE_BASE_OPTION_COUNT 19
+#define CORE_BASE_OPTION_COUNT 25
 #define CORE_OPTION_COUNT (CORE_BASE_OPTION_COUNT + LIBRETRO_INPUT_TARGET_COUNT + \
 			   LIBRETRO_ANALOG_STICK_COUNT)
 #define TUNING_VALUE_COUNT 21
 #define HUE_VALUE_COUNT 72
+#define TAPE_PAN_VALUE_COUNT 21
+#define TAPE_HYSTERESIS_VALUE_COUNT 21
 #define LEGACY_OPTION_BUFFER_SIZE 4096
 
 static retro_environment_t environ_cb;
@@ -58,6 +62,48 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 		.info = "Disable if cassette software is incompatible with XRoar's fast loader; applies when content is loaded.",
 		.category_key = "media",
 		.default_value = "On",
+	},
+	{
+		.key = "xroar_tape_pan",
+		.desc = "Tape Pan",
+		.info = "Balances cassette signal between the left and right audio channels.",
+		.category_key = "media",
+		.default_value = "50%",
+	},
+	{
+		.key = "xroar_tape_hysteresis",
+		.desc = "Tape Read Hysteresis",
+		.info = "Sets cassette read hysteresis as a percent of full scale.",
+		.category_key = "media",
+		.default_value = "1%",
+	},
+	{
+		.key = "xroar_tape_pad_auto",
+		.desc = "Automatic Tape Leader Padding",
+		.info = "Adds a short leader workaround for cassette files with abbreviated leaders.",
+		.category_key = "media",
+		.default_value = "On",
+	},
+	{
+		.key = "xroar_tape_rewrite",
+		.desc = "Tape Rewrite",
+		.info = "Enables cassette rewrite mode; applies when cassette content is loaded.",
+		.category_key = "media",
+		.default_value = "Off",
+	},
+	{
+		.key = "xroar_tape_rewrite_gap_ms",
+		.desc = "Tape Rewrite Gap",
+		.info = "Sets the silence gap used by cassette rewrite mode.",
+		.category_key = "media",
+		.default_value = "500 ms",
+	},
+	{
+		.key = "xroar_tape_rewrite_leader",
+		.desc = "Tape Rewrite Leader",
+		.info = "Sets the leader length used by cassette rewrite mode.",
+		.category_key = "media",
+		.default_value = "256 bytes",
 	},
 	{
 		.key = "xroar_disk_write_back",
@@ -260,6 +306,41 @@ static const struct retro_core_option_value tape_loading_option_values[] = {
 	{ "Off", NULL },
 	{ NULL, NULL },
 };
+static struct retro_core_option_value tape_pan_option_values[TAPE_PAN_VALUE_COUNT + 1];
+static struct retro_core_option_value tape_hysteresis_option_values[TAPE_HYSTERESIS_VALUE_COUNT + 1];
+static char tape_pan_option_strings[TAPE_PAN_VALUE_COUNT][5];
+static char tape_hysteresis_option_strings[TAPE_HYSTERESIS_VALUE_COUNT][5];
+static const struct retro_core_option_value tape_pad_auto_option_values[] = {
+	{ "On", NULL },
+	{ "Off", NULL },
+	{ NULL, NULL },
+};
+static const struct retro_core_option_value tape_rewrite_option_values[] = {
+	{ "On", NULL },
+	{ "Off", NULL },
+	{ NULL, NULL },
+};
+static const struct retro_core_option_value tape_rewrite_gap_option_values[] = {
+	{ "100 ms", NULL },
+	{ "250 ms", NULL },
+	{ "500 ms", NULL },
+	{ "750 ms", NULL },
+	{ "1000 ms", NULL },
+	{ "1500 ms", NULL },
+	{ "2000 ms", NULL },
+	{ "3000 ms", NULL },
+	{ "5000 ms", NULL },
+	{ NULL, NULL },
+};
+static const struct retro_core_option_value tape_rewrite_leader_option_values[] = {
+	{ "64 bytes", NULL },
+	{ "128 bytes", NULL },
+	{ "256 bytes", NULL },
+	{ "512 bytes", NULL },
+	{ "1024 bytes", NULL },
+	{ "2048 bytes", NULL },
+	{ NULL, NULL },
+};
 static const struct retro_core_option_value disk_write_back_option_values[] = {
 	{ "On", NULL },
 	{ "Off", NULL },
@@ -392,6 +473,22 @@ static void initialize_core_options(void) {
 	if (core_options_initialized)
 		return;
 
+	for (unsigned i = 0; i < TAPE_PAN_VALUE_COUNT; ++i) {
+		snprintf(tape_pan_option_strings[i],
+			 sizeof(tape_pan_option_strings[i]),
+			 "%u%%", i * 5);
+		tape_pan_option_values[i] = (struct retro_core_option_value){
+			.value = tape_pan_option_strings[i],
+		};
+	}
+	for (unsigned i = 0; i < TAPE_HYSTERESIS_VALUE_COUNT; ++i) {
+		snprintf(tape_hysteresis_option_strings[i],
+			 sizeof(tape_hysteresis_option_strings[i]),
+			 "%u%%", i);
+		tape_hysteresis_option_values[i] = (struct retro_core_option_value){
+			.value = tape_hysteresis_option_strings[i],
+		};
+	}
 	for (unsigned i = 0; i < TUNING_VALUE_COUNT; ++i) {
 		snprintf(tuning_option_strings[i], sizeof(tuning_option_strings[i]), "%u", i * 5);
 		tuning_option_values[i] = (struct retro_core_option_value){
@@ -412,6 +509,12 @@ static void initialize_core_options(void) {
 		ram_size_option_values,
 		cpu_option_values,
 		tape_loading_option_values,
+		tape_pan_option_values,
+		tape_hysteresis_option_values,
+		tape_pad_auto_option_values,
+		tape_rewrite_option_values,
+		tape_rewrite_gap_option_values,
+		tape_rewrite_leader_option_values,
 		disk_write_back_option_values,
 		disk_write_protect_option_values,
 		disk_auto_os9_option_values,
@@ -627,6 +730,84 @@ bool libretro_options_fast_tape_loading(void) {
 	fprintf(stderr, "[xroar-libretro] Unknown Fast Tape Loading option '%s'; using On.\n",
 		value);
 	return true;
+}
+
+static bool on_off_option(const char *key, bool default_value);
+
+double libretro_options_tape_pan(void) {
+	const char *value = libretro_options_get("xroar_tape_pan");
+	if (!value)
+		return 0.5;
+	errno = 0;
+	char *end = NULL;
+	long parsed = strtol(value, &end, 10);
+	if (errno == ERANGE || end == value ||
+	    parsed < 0 || parsed > 100 ||
+	    (end[0] != '%' && end[0] != '\0')) {
+		fprintf(stderr,
+			"[xroar-libretro] Invalid Tape Pan '%s'; using 50%%.\n",
+			value);
+		return 0.5;
+	}
+	return (double)parsed / 100.0;
+}
+
+double libretro_options_tape_hysteresis(void) {
+	const char *value = libretro_options_get("xroar_tape_hysteresis");
+	if (!value)
+		return 1.0;
+	errno = 0;
+	char *end = NULL;
+	long parsed = strtol(value, &end, 10);
+	if (errno == ERANGE || end == value ||
+	    parsed < 0 || parsed > 20 ||
+	    (end[0] != '%' && end[0] != '\0')) {
+		fprintf(stderr,
+			"[xroar-libretro] Invalid Tape Read Hysteresis '%s'; using 1%%.\n",
+			value);
+		return 1.0;
+	}
+	return (double)parsed;
+}
+
+bool libretro_options_tape_pad_auto(void) {
+	return on_off_option("xroar_tape_pad_auto", true);
+}
+
+bool libretro_options_tape_rewrite(void) {
+	return on_off_option("xroar_tape_rewrite", false);
+}
+
+unsigned libretro_options_tape_rewrite_gap_ms(void) {
+	const char *value = libretro_options_get("xroar_tape_rewrite_gap_ms");
+	if (!value)
+		return 500;
+	errno = 0;
+	char *end = NULL;
+	long parsed = strtol(value, &end, 10);
+	if (errno == ERANGE || end == value || parsed < 1 || parsed > 5000) {
+		fprintf(stderr,
+			"[xroar-libretro] Invalid Tape Rewrite Gap '%s'; using 500 ms.\n",
+			value);
+		return 500;
+	}
+	return (unsigned)parsed;
+}
+
+unsigned libretro_options_tape_rewrite_leader(void) {
+	const char *value = libretro_options_get("xroar_tape_rewrite_leader");
+	if (!value)
+		return 256;
+	errno = 0;
+	char *end = NULL;
+	long parsed = strtol(value, &end, 10);
+	if (errno == ERANGE || end == value || parsed < 1 || parsed > 2048) {
+		fprintf(stderr,
+			"[xroar-libretro] Invalid Tape Rewrite Leader '%s'; using 256 bytes.\n",
+			value);
+		return 256;
+	}
+	return (unsigned)parsed;
 }
 
 static bool on_off_option(const char *key, bool default_value) {

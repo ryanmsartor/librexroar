@@ -32,6 +32,11 @@ XRoar's native snapshot format in a fixed-size libretro state buffer. Mounted
 disk images are referenced by filename, so they must remain available at the
 same paths when restoring a state.
 
+The **Media** category exposes cassette pan, read hysteresis, automatic
+leader padding, tape rewrite mode, rewrite gap, and rewrite leader. Pan and
+hysteresis are startup/load settings; leader padding and rewrite mode are
+also applied while running.
+
 Starting the core without content boots XRoar into BASIC. The existing Machine,
 RAM Size, and CPU Type options apply; Auto uses XRoar's first working profile
 and searches firmware in the frontend system directory. No default cartridge

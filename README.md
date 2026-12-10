@@ -46,6 +46,11 @@ show successful automatic selections.
 **Fast Tape Loading** is enabled by default. Turn it off if cassette software
 does not work with fast loading; the change applies the next time content is
 loaded.
+**Tape Pan** defaults to center balance, **Tape Read Hysteresis** to 1%, and
+**Automatic Tape Leader Padding** to On. **Tape Rewrite** is Off by default,
+with a 500 ms rewrite gap and 256-byte rewrite leader. These settings apply
+when cassette content is loaded; leader padding and rewrite mode also update
+while running.
 **Disk Write Back** is enabled by default. Disk eject/swap and M3U playlists
 are supported by the libretro disk-control interface. **Auto-detect OS-9
 Disks** and **Auto-detect Single-density Disks** control XRoar's disk geometry

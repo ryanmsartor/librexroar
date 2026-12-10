@@ -94,6 +94,18 @@ static bool smoke_environment(unsigned command, void *data) {
 			variable->value = "Auto";
 		else if (strcmp(variable->key, "xroar_fast_tape_loading") == 0)
 			variable->value = "On";
+		else if (strcmp(variable->key, "xroar_tape_pan") == 0)
+			variable->value = "50%";
+		else if (strcmp(variable->key, "xroar_tape_hysteresis") == 0)
+			variable->value = "1%";
+		else if (strcmp(variable->key, "xroar_tape_pad_auto") == 0)
+			variable->value = "On";
+		else if (strcmp(variable->key, "xroar_tape_rewrite") == 0)
+			variable->value = "Off";
+		else if (strcmp(variable->key, "xroar_tape_rewrite_gap_ms") == 0)
+			variable->value = "500 ms";
+		else if (strcmp(variable->key, "xroar_tape_rewrite_leader") == 0)
+			variable->value = "256 bytes";
 		else if (strcmp(variable->key, "xroar_disk_write_back") == 0)
 			variable->value = "On";
 		else if (strcmp(variable->key, "xroar_disk_write_protect") == 0)

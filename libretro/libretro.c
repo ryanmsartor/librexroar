@@ -213,6 +213,10 @@ bool retro_load_game(const struct retro_game_info *game) {
 	libretro_input_read_options();
 	char playlist_disk_path[4096];
 	char base_disk_path[4096];
+	char tape_pan_argument[16];
+	char tape_hysteresis_argument[16];
+	char tape_rewrite_gap_argument[16];
+	char tape_rewrite_leader_argument[16];
 	const char *load_path = NULL;
 	if (!no_game) {
 		if (snprintf(base_disk_path, sizeof(base_disk_path),
@@ -252,6 +256,27 @@ bool retro_load_game(const struct retro_game_info *game) {
 	argv[argc++] = "libretro";
 	if (!libretro_options_fast_tape_loading())
 		argv[argc++] = "-no-tape-fast";
+	snprintf(tape_pan_argument, sizeof(tape_pan_argument),
+		 "%.2f", libretro_options_tape_pan());
+	argv[argc++] = "-tape-pan";
+	argv[argc++] = tape_pan_argument;
+	snprintf(tape_hysteresis_argument, sizeof(tape_hysteresis_argument),
+		 "%.0f", libretro_options_tape_hysteresis());
+	argv[argc++] = "-tape-hysteresis";
+	argv[argc++] = tape_hysteresis_argument;
+	if (!libretro_options_tape_pad_auto())
+		argv[argc++] = "-no-tape-pad-auto";
+	if (libretro_options_tape_rewrite())
+		argv[argc++] = "-tape-rewrite";
+	snprintf(tape_rewrite_gap_argument, sizeof(tape_rewrite_gap_argument),
+		 "%u", libretro_options_tape_rewrite_gap_ms());
+	argv[argc++] = "-tape-rewrite-gap-ms";
+	argv[argc++] = tape_rewrite_gap_argument;
+	snprintf(tape_rewrite_leader_argument,
+		 sizeof(tape_rewrite_leader_argument),
+		 "%u", libretro_options_tape_rewrite_leader());
+	argv[argc++] = "-tape-rewrite-leader";
+	argv[argc++] = tape_rewrite_leader_argument;
 	if (!libretro_options_disk_write_back())
 		argv[argc++] = "-no-disk-write-back";
 	if (!libretro_options_disk_auto_os9())
@@ -338,6 +363,10 @@ void retro_run(void) {
 		libretro_input_read_options();
 		libretro_video_apply_options();
 		libretro_disk_apply_options();
+		ui_update_state(-1, ui_tag_tape_flag_pad_auto,
+				libretro_options_tape_pad_auto(), NULL);
+		ui_update_state(-1, ui_tag_tape_flag_rewrite,
+				libretro_options_tape_rewrite(), NULL);
 	}
 	libretro_input_run();
 	unsigned frame_rate = libretro_video_frame_rate();

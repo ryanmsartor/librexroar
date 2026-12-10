@@ -16,8 +16,8 @@
 ## Remaining upstream XRoar exposure gaps
 
 ### Cassette
-- [ ] Expose tape pan, hysteresis, automatic leader padding, and rewrite settings.
-- [ ] Expose cassette tape output and rewrite controls.
+- [x] Expose tape pan, hysteresis, automatic leader padding, and rewrite settings.
+- [ ] Expose cassette tape output controls.
 
 ### Video
 - [ ] Add monochrome and inverted-text settings.
