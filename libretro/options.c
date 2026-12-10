@@ -171,7 +171,7 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 	{
 		.key = "xroar_paddle_controls",
 		.desc = "Paddle Controls",
-		.info = "Use incremental D-pad and analog-stick paddle controls.",
+		.info = "Use incremental D-pad and analog-stick paddle controls for both joysticks.",
 		.category_key = "controls",
 		.default_value = "Off",
 	},

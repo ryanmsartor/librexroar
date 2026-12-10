@@ -28,7 +28,7 @@ Default selections are shown in bold.
 | Left Stick | **Joystick 1 (analog)**, Joystick 2 (analog), Disabled | Route left-stick analog input to joystick 1 or 2, or disable it |
 | Right Stick | Joystick 1 (analog), Joystick 2 (analog), **Disabled** | Route right-stick analog input to joystick 1 or 2, or disable it |
 | Suppress BREAK on Escape | **On**, Off | Ignore Escape instead of sending BREAK to the emulated computer |
-| Paddle Controls | **Off**, On | Enable incremental D-pad and analog-stick paddle controls |
+| Paddle Controls | **Off**, On | Enable incremental D-pad and analog-stick paddle controls for both joysticks |
 | Paddle Speed | Slow, **Normal**, Fast | Set the paddle nudge speed |
 
 ### Machine

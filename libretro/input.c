@@ -126,7 +126,7 @@ static unsigned controller_device[JOYSTICK_NUM_PORTS] = {
 static bool active;
 static bool paddle_controls_enabled;
 static bool suppress_break_on_escape = true;
-static int32_t paddle_control_position;
+static int32_t paddle_control_position[JOYSTICK_NUM_PORTS];
 static int32_t paddle_control_speed = 1024;
 static bool onscreen_keyboard_visible;
 static bool onscreen_keyboard_toggle_was_pressed;
@@ -357,11 +357,13 @@ static void update_input_descriptors(void) {
 		const char *paddle_action = "";
 		if (paddle_controls_enabled && action < input_action_count &&
 		    input_actions[action].type == LIBRETRO_INPUT_ACTION_JOYSTICK &&
-		    input_actions[action].value == LIBRETRO_JOYSTICK_1_LEFT)
+		    (input_actions[action].value == LIBRETRO_JOYSTICK_1_LEFT ||
+		     input_actions[action].value == LIBRETRO_JOYSTICK_2_LEFT))
 			paddle_action = " / Paddle Nudge Left";
 		else if (paddle_controls_enabled && action < input_action_count &&
 			 input_actions[action].type == LIBRETRO_INPUT_ACTION_JOYSTICK &&
-			 input_actions[action].value == LIBRETRO_JOYSTICK_1_RIGHT)
+			 (input_actions[action].value == LIBRETRO_JOYSTICK_1_RIGHT ||
+			  input_actions[action].value == LIBRETRO_JOYSTICK_2_RIGHT))
 			paddle_action = " / Paddle Nudge Right";
 		snprintf(input_target_descriptions[i], sizeof(input_target_descriptions[i]),
 			 "%s%s%s", label, paddle_action, overlay_action ? overlay_action : "");
@@ -443,7 +445,7 @@ void libretro_input_set_state(retro_input_state_t cb) {
 void libretro_input_set_active(bool value) {
 	active = value;
 	if (!active) {
-		paddle_control_position = 0;
+		memset(paddle_control_position, 0, sizeof(paddle_control_position));
 		onscreen_keyboard_visible = false;
 		onscreen_keyboard_toggle_was_pressed = false;
 		onscreen_keyboard_a_was_pressed = false;
@@ -761,30 +763,49 @@ static int16_t joystick_axis_state(unsigned port, unsigned axis) {
 }
 
 static void update_paddle_controls(void) {
-	if (!paddle_controls_enabled || !input_state_cb ||
-	    controller_device[0] == RETRO_DEVICE_NONE ||
-	    onscreen_keyboard_visible || onscreen_keyboard_suppress_joystick)
+	if (!paddle_controls_enabled || !input_state_cb)
 		return;
-	bool left = joystick_action_pressed(LIBRETRO_JOYSTICK_1_LEFT);
-	bool right = joystick_action_pressed(LIBRETRO_JOYSTICK_1_RIGHT);
-	int16_t analog_x = input_state_cb(0, RETRO_DEVICE_ANALOG,
-					  RETRO_DEVICE_INDEX_ANALOG_LEFT,
-					  RETRO_DEVICE_ID_ANALOG_X);
-	int32_t magnitude = analog_x < 0 ? -(int32_t)analog_x : analog_x;
-	int32_t delta;
-	if (magnitude > 8192) {
-		int32_t analog_speed = (magnitude - 8192) * paddle_control_speed /
-			(32768 - 8192);
-		delta = analog_x < 0 ? -analog_speed : analog_speed;
-	} else {
-		int32_t direction = (int32_t)right - (int32_t)left;
-		delta = direction * paddle_control_speed;
+	for (unsigned port = 0; port < JOYSTICK_NUM_PORTS; ++port) {
+		if (port == 0 && (onscreen_keyboard_visible || onscreen_keyboard_suppress_joystick))
+			continue;
+		bool left = joystick_action_pressed(port == 0 ? LIBRETRO_JOYSTICK_1_LEFT : LIBRETRO_JOYSTICK_2_LEFT);
+		bool right = joystick_action_pressed(port == 0 ? LIBRETRO_JOYSTICK_1_RIGHT : LIBRETRO_JOYSTICK_2_RIGHT);
+		if (port == 1 && controller_device[port] != RETRO_DEVICE_NONE) {
+			left |= input_state_cb(port, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT) != 0;
+			right |= input_state_cb(port, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT) != 0;
+		}
+		int16_t analog_x = 0;
+		if (controller_device[0] != RETRO_DEVICE_NONE &&
+		    !onscreen_keyboard_visible && !onscreen_keyboard_suppress_joystick) {
+			for (unsigned stick = 0; stick < LIBRETRO_ANALOG_STICK_COUNT; ++stick) {
+				if (analog_stick_targets[stick] != port + 1)
+					continue;
+				int16_t candidate = analog_stick_axis(0, stick, 0);
+				if (absolute_axis_value(candidate) > absolute_axis_value(analog_x))
+					analog_x = candidate;
+			}
+		}
+		if (port == 1 && controller_device[1] != RETRO_DEVICE_NONE) {
+			int16_t candidate = analog_stick_axis(1, 0, 0);
+			if (absolute_axis_value(candidate) > absolute_axis_value(analog_x))
+				analog_x = candidate;
+		}
+		int32_t magnitude = analog_x < 0 ? -(int32_t)analog_x : analog_x;
+		int32_t delta;
+		if (magnitude > 8192) {
+			int32_t analog_speed = (magnitude - 8192) * paddle_control_speed /
+				(32768 - 8192);
+			delta = analog_x < 0 ? -analog_speed : analog_speed;
+		} else {
+			int32_t direction = (int32_t)right - (int32_t)left;
+			delta = direction * paddle_control_speed;
+		}
+		paddle_control_position[port] += delta;
+		if (paddle_control_position[port] > INT16_MAX)
+			paddle_control_position[port] = INT16_MAX;
+		else if (paddle_control_position[port] < INT16_MIN)
+			paddle_control_position[port] = INT16_MIN;
 	}
-	paddle_control_position += delta;
-	if (paddle_control_position > INT16_MAX)
-		paddle_control_position = INT16_MAX;
-	else if (paddle_control_position < INT16_MIN)
-		paddle_control_position = INT16_MIN;
 }
 
 static struct joystick_control *joystick_control_new(char *spec,
@@ -841,11 +862,11 @@ static struct joystick_control *joystick_configure_button(char *spec, unsigned b
 
 static int joystick_read(void *sptr) {
 	struct libretro_joystick_control *control = sptr;
-	if (paddle_controls_enabled && control->port == 0 && !control->button &&
+	if (paddle_controls_enabled && !control->button &&
 	    control->control == 0) {
-		if (onscreen_keyboard_visible || onscreen_keyboard_suppress_joystick)
+		if (control->port == 0 && (onscreen_keyboard_visible || onscreen_keyboard_suppress_joystick))
 			return 32768;
-		return paddle_control_position + 32768;
+		return paddle_control_position[control->port] + 32768;
 	}
 	if (!input_state_cb ||
 	    (controller_device[control->port] == RETRO_DEVICE_NONE &&
