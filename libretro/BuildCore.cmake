@@ -10,7 +10,7 @@ endforeach()
 separate_arguments(C_COMPILER_FLAGS_LIST NATIVE_COMMAND "${C_COMPILER_FLAGS}")
 
 execute_process(
-	COMMAND "${MAKE_EXECUTABLE}" -C "${XROAR_BUILD_DIR}/portalib" -j
+	COMMAND "${MAKE_EXECUTABLE}" -C "${XROAR_BUILD_DIR}/portalib" -j2
 	RESULT_VARIABLE BUILD_RESULT)
 if(NOT BUILD_RESULT EQUAL 0)
 	message(FATAL_ERROR "Building XRoar's portable support library failed")
@@ -28,7 +28,7 @@ file(TOUCH
 	"${XROAR_BUILD_DIR}/src/bsdos/bsdos.c")
 
 execute_process(
-	COMMAND "${MAKE_EXECUTABLE}" -C "${XROAR_BUILD_DIR}/src" xroar -j
+	COMMAND "${MAKE_EXECUTABLE}" -C "${XROAR_BUILD_DIR}/src" xroar -j2
 	RESULT_VARIABLE BUILD_RESULT)
 if(NOT BUILD_RESULT EQUAL 0)
 	message(FATAL_ERROR "Building XRoar's configured sources failed")

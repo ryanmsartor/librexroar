@@ -105,6 +105,23 @@ compiler. The official libretro API header is vendored at
 [`libretro.h`](libretro.h); set `LIBRETRO_INCLUDE_DIR` at configure time to
 use a different copy.
 
+To compare builds with and without the XRoar performance patches, use separate
+build directories and identical compiler settings. Integration patches remain
+enabled in both builds:
+
+```sh
+cmake -S . -B build/benchmark-patched -DCMAKE_BUILD_TYPE=Release -DLIBREXROAR_PERFORMANCE_PATCHES=ON
+cmake -S . -B build/benchmark-unpatched -DCMAKE_BUILD_TYPE=Release -DLIBREXROAR_PERFORMANCE_PATCHES=OFF
+cmake --build build/benchmark-patched --target xroar_libretro --parallel
+cmake --build build/benchmark-unpatched --target xroar_libretro --parallel
+```
+
+The resulting cores are `build/benchmark-patched/librexroar_libretro.so` and
+`build/benchmark-unpatched/librexroar_libretro.so`. Performance patches are enabled by
+default. This option affects XRoar patches; optimizations in the libretro
+adapter and compiler settings remain active in both builds. The nested XRoar
+build uses up to two compiler jobs.
+
 ## Profiling and regression tests
 
 Before repeating a previously tested optimization, consult the

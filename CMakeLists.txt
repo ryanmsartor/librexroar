@@ -14,16 +14,20 @@ endif()
 
 set(XROAR_UPSTREAM_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/xroar")
 set(XROAR_SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/xroar-src")
-set(XROAR_PATCHES
-	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/scanline-pixel-counter.patch"
-	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-resolution-loop-hoist.patch"
-	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-border-fill-batch.patch")
+option(LIBREXROAR_PERFORMANCE_PATCHES "Apply XRoar performance patches" ON)
+set(XROAR_PATCHES)
+if(LIBREXROAR_PERFORMANCE_PATCHES)
+	list(APPEND XROAR_PATCHES
+		"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/scanline-pixel-counter.patch"
+		"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-resolution-loop-hoist.patch"
+		"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-border-fill-batch.patch"
+		"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-render-mode-hoist.patch"
+		"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-common-address-fastpath.patch"
+		"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/mc6847-border-batch.patch"
+		"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/sam-upper32k-decode.patch"
+		"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/vo-render-overlap-bw-cache.patch")
+endif()
 list(APPEND XROAR_PATCHES
-	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-render-mode-hoist.patch"
-	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/gime-common-address-fastpath.patch"
-	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/mc6847-border-batch.patch"
-	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/sam-upper32k-decode.patch"
-	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/vo-render-overlap-bw-cache.patch"
 	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/native-framerate-callback.patch"
 	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/messenger-reset.patch"
 	"${CMAKE_CURRENT_SOURCE_DIR}/patches/xroar/default-machine-reset.patch")
