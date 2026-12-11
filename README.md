@@ -15,9 +15,11 @@ A libretro port of the XRoar project.
 | L3 / R1 / R3 / right analog stick | Unassigned |
 | Keyboard | Type directly using the host keyboard |
 
-On the on-screen keyboard, select **SHF** to apply Shift to the next key, or
-select it again to cancel. Its tile turns green while Shift is armed. Symbols
-unavailable on the selected machine are dimmed.
+On the on-screen keyboard, select **CTRL**, **ALT**, or **SHF** to apply that
+modifier to the next key; select it again to cancel. Double-tap a modifier to
+type a press and release of that modifier by itself. A modifier's tile turns
+green while it is armed. Symbols unavailable on the selected machine are
+dimmed.
 
 ## Core Options
 
