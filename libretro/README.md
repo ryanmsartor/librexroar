@@ -127,6 +127,19 @@ build uses up to two compiler jobs.
 Before repeating a previously tested optimization, consult the
 [performance experiment log](../PERFORMANCE_EXPERIMENTS.md).
 
+For an unthrottled fixed-frame run without a frontend, compile the headless
+benchmark runner on Linux and supply the core, content, and firmware directory:
+
+```sh
+cc -O2 -I libretro tools/benchmark-libretro.c -o build/benchmark-libretro -ldl
+build/benchmark-libretro build/benchmark-patched/librexroar_libretro.so /path/to/game.rom /path/to/system
+```
+
+Optional fourth and fifth arguments set warmup and timed frames (150 and 1800 by
+default). The result reports process CPU time, elapsed time, and a hash of the
+centre pixel of each rendered frame. The hash is a lightweight diagnostic; it
+does not verify the entire image. The runner supplies no player input.
+
 On Linux, profile a repeatable frontend session with `perf stat`:
 
 ```sh
