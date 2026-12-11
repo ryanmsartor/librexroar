@@ -461,7 +461,7 @@ unsigned retro_api_version(void) {
 void retro_get_system_info(struct retro_system_info *info) {
 	*info = (struct retro_system_info){
 		.library_name = "LibReXRoar",
-		.library_version = "v0.4.0 (1.14.0.dev)",
+		.library_version = "v0.5.0 (1.14.0.dev)",
 		.valid_extensions = "cas|wav|vdk|dsk|os9|dmk|bin|dgn|cco|hex|s19|k7|sn|ram|rom|ccc|bas|asc|vhd|ide|img|m3u|m3u8",
 		.need_fullpath = true,
 		.block_extract = false,
