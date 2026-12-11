@@ -49,6 +49,13 @@ static unsigned smoke_video_frames;
 static unsigned smoke_video_duplicates;
 static bool smoke_options_updated;
 static bool smoke_composite_override;
+static bool smoke_show_advanced;
+static bool smoke_visibility[6] = { true, true, true, true, true, true };
+static retro_core_options_update_display_callback_t smoke_visibility_callback;
+static const char * const smoke_visibility_keys[] = {
+	"xroar_composite_system", "xroar_composite_sample_rate", "xroar_composite_subcarrier",
+	"xroar_paddle_speed", "xroar_tape_rewrite_gap_ms", "xroar_tape_rewrite_leader",
+};
 static bool smoke_toggle_osk;
 static unsigned smoke_joypad_buttons;
 static bool smoke_tape_output;
@@ -91,6 +98,18 @@ static void smoke_cleanup(void) {
 
 static bool smoke_environment(unsigned command, void *data) {
 	switch (command) {
+	case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK:
+		smoke_visibility_callback = data ?
+			((const struct retro_core_options_update_display_callback *)data)->callback : NULL;
+		return true;
+	case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY: {
+		const struct retro_core_option_display *display = data;
+		if (!display) return true;
+		for (unsigned i = 0; i < sizeof(smoke_visibility_keys) / sizeof(smoke_visibility_keys[0]); ++i)
+			if (strcmp(display->key, smoke_visibility_keys[i]) == 0)
+				smoke_visibility[i] = display->visible;
+		return true;
+	}
 	case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2:
 	case RETRO_ENVIRONMENT_SET_CORE_OPTIONS:
 	case RETRO_ENVIRONMENT_SET_VARIABLES:
@@ -115,7 +134,11 @@ static bool smoke_environment(unsigned command, void *data) {
 		if (!data)
 			return false;
 		struct retro_variable *variable = data;
-		if (strcmp(variable->key, "xroar_composite_system") == 0)
+		if (strcmp(variable->key, "xroar_composite_renderer") == 0)
+			variable->value = smoke_show_advanced ? "Simulated" : "Default (5-bit)";
+		else if (strcmp(variable->key, "xroar_paddle_controls") == 0)
+			variable->value = smoke_show_advanced ? "On" : "Off";
+		else if (strcmp(variable->key, "xroar_composite_system") == 0)
 			variable->value = smoke_composite_override ? "NTSC" : "Auto";
 		else if (strcmp(variable->key, "xroar_composite_sample_rate") == 0)
 			variable->value = smoke_composite_override ? "14.23753 MHz" : "Auto";
@@ -152,7 +175,7 @@ static bool smoke_environment(unsigned command, void *data) {
 		else if (strcmp(variable->key, "xroar_tape_pad_auto") == 0)
 			variable->value = "On";
 		else if (strcmp(variable->key, "xroar_tape_rewrite") == 0)
-			variable->value = "Off";
+			variable->value = smoke_show_advanced ? "On" : "Off";
 		else if (strcmp(variable->key, "xroar_tape_rewrite_gap_ms") == 0)
 			variable->value = "500 ms";
 		else if (strcmp(variable->key, "xroar_tape_rewrite_leader") == 0)
@@ -395,6 +418,29 @@ int main(int argc, char **argv) {
 	REQUIRE_SYMBOL(handle, disk_patch_apply, apply_patch);
 
 	set_environment(smoke_environment);
+	if (!smoke_visibility_callback || !smoke_visibility_callback()) {
+		fprintf(stderr, "core option visibility callback did not hide dependent options\n");
+		return 1;
+	}
+	for (unsigned i = 0; i < 6; ++i) {
+		if (smoke_visibility[i]) {
+			fprintf(stderr, "dependent option %s should be hidden\n", smoke_visibility_keys[i]);
+			return 1;
+		}
+	}
+	smoke_show_advanced = true;
+	if (!smoke_visibility_callback() || smoke_visibility_callback()) {
+		fprintf(stderr, "core option visibility change detection failed\n");
+		return 1;
+	}
+	for (unsigned i = 0; i < 6; ++i) {
+		if (!smoke_visibility[i]) {
+			fprintf(stderr, "dependent option %s should be visible\n", smoke_visibility_keys[i]);
+			return 1;
+		}
+	}
+	smoke_show_advanced = false;
+	(void)smoke_visibility_callback();
 	set_video_refresh(smoke_video_refresh);
 	set_audio_sample(smoke_audio_sample);
 	set_audio_sample_batch(smoke_audio_sample_batch);

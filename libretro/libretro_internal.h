@@ -19,6 +19,7 @@
 #define LIBRETRO_ANALOG_STICK_COUNT 2
 
 void libretro_options_set_environment(retro_environment_t cb);
+bool libretro_options_update_visibility(void);
 const char *libretro_options_get(const char *key);
 const char *libretro_options_selected_machine(void);
 const char *libretro_options_ram_size(const char *machine);

@@ -27,6 +27,10 @@ decoder. Composite System, Sample Frequency, and Subcarrier Frequency configure 
 Saturation, and Hue adjust the rendered image. Numeric controls use 5-point
 steps and can be changed while running. Frontends without categorized core
 options show these settings in the regular core-options list.
+Frontends that support dynamic option visibility show composite system and
+frequency controls when the Simulated renderer is selected, paddle speed when
+paddle controls are enabled, and tape rewrite timing when rewrite is enabled.
+Hidden settings retain their values.
 Save states are supported through
 XRoar's native snapshot format in a fixed-size libretro state buffer. Mounted
 disk images are referenced by filename, so they must remain available at the

@@ -28,6 +28,11 @@ dimmed.
 Core options are grouped into broad categories to make navigation easier.
 Default selections are shown in bold.
 
+On frontends that support dynamic visibility, paddle speed appears when Paddle
+Controls is on, tape rewrite timing appears when Tape Rewrite is on, and the
+composite system and frequencies appear when Composite Renderer is Simulated.
+Hidden options retain their saved values.
+
 ### Controls
 
 | Option | Values | Description |

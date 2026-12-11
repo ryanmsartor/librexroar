@@ -644,6 +644,7 @@ bool retro_load_game(const struct retro_game_info *game) {
 
 	ui_module_list = libretro_video_ui_modules();
 	ao_module_list = libretro_audio_modules();
+	(void)libretro_options_update_visibility();
 	libretro_input_read_options();
 	char playlist_disk_path[4096];
 	char base_disk_path[4096];
@@ -723,6 +724,7 @@ void retro_run(void) {
 	if (!initialized)
 		return;
 	if (libretro_options_updated()) {
+		(void)libretro_options_update_visibility();
 		libretro_input_read_options();
 		libretro_video_apply_options();
 		libretro_disk_apply_options();

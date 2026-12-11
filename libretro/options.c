@@ -798,9 +798,57 @@ static void register_core_options(void) {
 	(void)environ_cb(RETRO_ENVIRONMENT_SET_VARIABLES, core_options_legacy);
 }
 
+struct option_visibility {
+	const char *key;
+	bool visible;
+};
+
+static struct option_visibility dependent_options[] = {
+	{ "xroar_composite_system", true },
+	{ "xroar_composite_sample_rate", true },
+	{ "xroar_composite_subcarrier", true },
+	{ "xroar_paddle_speed", true },
+	{ "xroar_tape_rewrite_gap_ms", true },
+	{ "xroar_tape_rewrite_leader", true },
+};
+
+bool libretro_options_update_visibility(void) {
+	if (!environ_cb)
+		return false;
+	const char *renderer = libretro_options_get("xroar_composite_renderer");
+	bool simulated = renderer && strcmp(renderer, "Simulated") == 0;
+	const char *paddle = libretro_options_get("xroar_paddle_controls");
+	bool paddle_enabled = paddle && strcmp(paddle, "On") == 0;
+	const char *rewrite = libretro_options_get("xroar_tape_rewrite");
+	bool rewrite_enabled = rewrite && strcmp(rewrite, "On") == 0;
+	bool desired[] = { simulated, simulated, simulated, paddle_enabled,
+			   rewrite_enabled, rewrite_enabled };
+	bool changed = false;
+	for (unsigned i = 0; i < sizeof(dependent_options) / sizeof(dependent_options[0]); ++i) {
+		if (dependent_options[i].visible == desired[i])
+			continue;
+		struct retro_core_option_display display = {
+			.key = dependent_options[i].key, .visible = desired[i],
+		};
+		if (environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY, &display)) {
+			dependent_options[i].visible = desired[i];
+			changed = true;
+		}
+	}
+	return changed;
+}
+
 void libretro_options_set_environment(retro_environment_t cb) {
 	environ_cb = cb;
+	for (unsigned i = 0; i < sizeof(dependent_options) / sizeof(dependent_options[0]); ++i)
+		dependent_options[i].visible = true;
 	register_core_options();
+	if (environ_cb) {
+		struct retro_core_options_update_display_callback callback = {
+			.callback = libretro_options_update_visibility,
+		};
+		(void)environ_cb(RETRO_ENVIRONMENT_SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK, &callback);
+	}
 }
 
 const char *libretro_options_get(const char *key) {
