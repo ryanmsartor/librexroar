@@ -93,6 +93,10 @@ for further saves. Keep the patch or output file to retain the recordings.
 | --- | --- | --- |
 | TV Input | **Auto**, S-Video / no cross-colour, Composite (blue-red), Composite (red-blue), RGB (CoCo 3 only) | Use the machine default; CoCo 3 can select RGB |
 | Composite Renderer | **Default (5-bit)**, None, Simple, Partial NTSC, Simulated | Select composite decoding |
+| Composite System | **Auto**, PAL-I, PAL-M, NTSC | Select the colour system for simulated composite video; Auto uses the machine default |
+| Composite Sample Frequency | **Auto**, 14.31818 MHz, 14.218 MHz, 14.23753 MHz | Select the sample frequency for simulated composite video |
+| Composite Subcarrier Frequency | **Auto**, 4.43361875 MHz, 3.579545 MHz | Select the colour subcarrier frequency for simulated composite video |
+| Colour Killer | **Off**, On | Disable colour decoding when the composite signal lacks a colourburst |
 | Picture Area | **Auto**, Zoomed (512x384), Title (640x480), Action (720x540), Underscan (736x552) | Select the visible picture crop |
 | Brightness | 0-100 in 5-point steps (**50**) | Adjust brightness while running |
 | Contrast | 0-100 in 5-point steps (**50**) | Adjust contrast while running |

@@ -29,7 +29,7 @@
 ### Video
 - [ ] Add monochrome and inverted-text settings.
 - [ ] Add 60 Hz vertical scaling and frameskip settings.
-- [ ] Add composite system, color killer, and sample/subcarrier controls.
+- [x] Add composite system, color killer, and sample/subcarrier controls.
 
 ### Audio
 - [x] Expose audio channel and latency settings.

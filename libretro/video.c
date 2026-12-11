@@ -38,6 +38,8 @@ static int applied_brightness;
 static int applied_contrast;
 static int applied_saturation;
 static int applied_hue;
+static int default_cmp_fs, default_cmp_fsc, default_cmp_system;
+static int applied_cmp_fs, applied_cmp_fsc, applied_cmp_system, applied_colour_killer;
 
 static void *libretro_ui_new(void *cfg);
 static void libretro_ui_free(void *sptr);
@@ -264,6 +266,42 @@ void libretro_video_apply_options(void) {
 		applied_composite_renderer = composite_renderer;
 	}
 
+	const char *system = libretro_options_get("xroar_composite_system");
+	int cmp_system = default_cmp_system;
+	if (system && strcmp(system, "PAL-I") == 0) cmp_system = VO_RENDER_SYSTEM_PAL_I;
+	else if (system && strcmp(system, "PAL-M") == 0) cmp_system = VO_RENDER_SYSTEM_PAL_M;
+	else if (system && strcmp(system, "NTSC") == 0) cmp_system = VO_RENDER_SYSTEM_NTSC;
+	if (!video_options_initialized || cmp_system != applied_cmp_system) {
+		ui_update_state(-1, ui_tag_cmp_system, cmp_system, NULL);
+		applied_cmp_system = cmp_system;
+	}
+
+	const char *sample = libretro_options_get("xroar_composite_sample_rate");
+	int cmp_fs = default_cmp_fs;
+	if (sample && strcmp(sample, "14.31818 MHz") == 0) cmp_fs = VO_RENDER_FS_14_31818;
+	else if (sample && strcmp(sample, "14.218 MHz") == 0) cmp_fs = VO_RENDER_FS_14_218;
+	else if (sample && strcmp(sample, "14.23753 MHz") == 0) cmp_fs = VO_RENDER_FS_14_23753;
+	if (!video_options_initialized || cmp_fs != applied_cmp_fs) {
+		ui_update_state(-1, ui_tag_cmp_fs, cmp_fs, NULL);
+		applied_cmp_fs = cmp_fs;
+	}
+
+	const char *subcarrier = libretro_options_get("xroar_composite_subcarrier");
+	int cmp_fsc = default_cmp_fsc;
+	if (subcarrier && strcmp(subcarrier, "4.43361875 MHz") == 0) cmp_fsc = VO_RENDER_FSC_4_43361875;
+	else if (subcarrier && strcmp(subcarrier, "3.579545 MHz") == 0) cmp_fsc = VO_RENDER_FSC_3_579545;
+	if (!video_options_initialized || cmp_fsc != applied_cmp_fsc) {
+		ui_update_state(-1, ui_tag_cmp_fsc, cmp_fsc, NULL);
+		applied_cmp_fsc = cmp_fsc;
+	}
+
+	const char *killer = libretro_options_get("xroar_colour_killer");
+	int colour_killer = killer && strcmp(killer, "On") == 0;
+	if (!video_options_initialized || colour_killer != applied_colour_killer) {
+		ui_update_state(-1, ui_tag_cmp_colour_killer, colour_killer, NULL);
+		applied_colour_killer = colour_killer;
+	}
+
 	int picture_area = picture_area_option();
 	if (!video_options_initialized || picture_area != applied_picture_area) {
 		ui_update_state(-1, ui_tag_picture, picture_area, NULL);
@@ -325,6 +363,10 @@ void libretro_video_reset(void) {
 }
 
 void libretro_video_content_loaded(void) {
+	struct vo_render *renderer = xroar.vo_interface ? xroar.vo_interface->renderer : NULL;
+	default_cmp_fs = renderer ? renderer->cmp.fs : VO_RENDER_FS_14_31818;
+	default_cmp_fsc = renderer ? renderer->cmp.fsc : VO_RENDER_FSC_4_43361875;
+	default_cmp_system = renderer ? renderer->cmp.system : VO_RENDER_SYSTEM_PAL_I;
 	default_tv_input = xroar.machine_config ? xroar.machine_config->tv_input :
 		TV_INPUT_SVIDEO;
 	applied_tv_input = default_tv_input;

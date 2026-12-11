@@ -7,7 +7,7 @@
 
 #include "libretro_internal.h"
 
-#define CORE_BASE_OPTION_COUNT 37
+#define CORE_BASE_OPTION_COUNT 41
 #define CORE_OPTION_COUNT (CORE_BASE_OPTION_COUNT + LIBRETRO_INPUT_TARGET_COUNT + \
 			   LIBRETRO_ANALOG_STICK_COUNT)
 #define TUNING_VALUE_COUNT 21
@@ -247,6 +247,34 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 		.info = "Selects how composite video is decoded; it does not affect RGB or S-Video.",
 		.category_key = "tv_picture",
 		.default_value = "Default (5-bit)",
+	},
+	{
+		.key = "xroar_composite_system",
+		.desc = "Composite System",
+		.info = "Selects the colour system for simulated composite video. Auto uses the machine default.",
+		.category_key = "tv_picture",
+		.default_value = "Auto",
+	},
+	{
+		.key = "xroar_composite_sample_rate",
+		.desc = "Composite Sample Frequency",
+		.info = "Selects the video sample frequency for simulated composite video. Auto uses the machine default.",
+		.category_key = "tv_picture",
+		.default_value = "Auto",
+	},
+	{
+		.key = "xroar_composite_subcarrier",
+		.desc = "Composite Subcarrier Frequency",
+		.info = "Selects the colour subcarrier frequency for simulated composite video. Auto uses the machine default.",
+		.category_key = "tv_picture",
+		.default_value = "Auto",
+	},
+	{
+		.key = "xroar_colour_killer",
+		.desc = "Colour Killer",
+		.info = "Suppresses colour decoding when a composite signal has no colourburst.",
+		.category_key = "tv_picture",
+		.default_value = "Off",
 	},
 	{
 		.key = "xroar_picture_area",
@@ -562,6 +590,16 @@ static const struct retro_core_option_value composite_renderer_option_values[] =
 	{ "Simulated", NULL },
 	{ NULL, NULL },
 };
+static const struct retro_core_option_value composite_system_option_values[] = {
+	{ "Auto", NULL }, { "PAL-I", NULL }, { "PAL-M", NULL }, { "NTSC", NULL }, { NULL, NULL },
+};
+static const struct retro_core_option_value composite_sample_option_values[] = {
+	{ "Auto", NULL }, { "14.31818 MHz", NULL }, { "14.218 MHz", NULL },
+	{ "14.23753 MHz", NULL }, { NULL, NULL },
+};
+static const struct retro_core_option_value composite_subcarrier_option_values[] = {
+	{ "Auto", NULL }, { "4.43361875 MHz", NULL }, { "3.579545 MHz", NULL }, { NULL, NULL },
+};
 static const struct retro_core_option_value picture_area_option_values[] = {
 	{ "Auto", NULL },
 	{ "Zoomed (512x384)", NULL },
@@ -705,6 +743,10 @@ static void initialize_core_options(void) {
 		paddle_speed_option_values,
 		tv_input_option_values,
 		composite_renderer_option_values,
+		composite_system_option_values,
+		composite_sample_option_values,
+		composite_subcarrier_option_values,
+		paddle_controls_option_values,
 		picture_area_option_values,
 		tuning_option_values,
 		tuning_option_values,

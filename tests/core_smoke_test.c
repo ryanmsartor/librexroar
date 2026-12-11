@@ -8,6 +8,8 @@
 
 #include "libretro.h"
 #include "src/keyboard.h"
+#include "src/vo.h"
+#include "src/vo_render.h"
 #include "src/xroar.h"
 
 typedef void (*retro_set_environment_fn)(retro_environment_t);
@@ -46,6 +48,7 @@ static const char *smoke_frameskip = "1";
 static unsigned smoke_video_frames;
 static unsigned smoke_video_duplicates;
 static bool smoke_options_updated;
+static bool smoke_composite_override;
 static bool smoke_toggle_osk;
 static unsigned smoke_joypad_buttons;
 static bool smoke_tape_output;
@@ -112,7 +115,15 @@ static bool smoke_environment(unsigned command, void *data) {
 		if (!data)
 			return false;
 		struct retro_variable *variable = data;
-		if (strcmp(variable->key, "xroar_tape_output") == 0)
+		if (strcmp(variable->key, "xroar_composite_system") == 0)
+			variable->value = smoke_composite_override ? "NTSC" : "Auto";
+		else if (strcmp(variable->key, "xroar_composite_sample_rate") == 0)
+			variable->value = smoke_composite_override ? "14.23753 MHz" : "Auto";
+		else if (strcmp(variable->key, "xroar_composite_subcarrier") == 0)
+			variable->value = smoke_composite_override ? "3.579545 MHz" : "Auto";
+		else if (strcmp(variable->key, "xroar_colour_killer") == 0)
+			variable->value = smoke_composite_override ? "On" : "Off";
+		else if (strcmp(variable->key, "xroar_tape_output") == 0)
 			variable->value = smoke_tape_output ? "On" : "Off";
 		else if (strcmp(variable->key, "xroar_osk_opacity") == 0)
 			variable->value = smoke_osk_opacity;
@@ -513,6 +524,27 @@ disk_smoke_complete:
 	struct xroar *core = dlsym(handle, "xroar");
 	if (!core || !core->keyboard_interface) {
 		fprintf(stderr, "keyboard interface unavailable\n");
+		return 1;
+	}
+	struct vo_render *renderer = core->vo_interface->renderer;
+	int default_fs = renderer->cmp.fs;
+	int default_fsc = renderer->cmp.fsc;
+	int default_system = renderer->cmp.system;
+	smoke_composite_override = true;
+	smoke_options_updated = true;
+	run();
+	if (renderer->cmp.fs != VO_RENDER_FS_14_23753 ||
+	    renderer->cmp.fsc != VO_RENDER_FSC_3_579545 ||
+	    renderer->cmp.system != VO_RENDER_SYSTEM_NTSC || !renderer->cmp.colour_killer) {
+		fprintf(stderr, "composite option overrides were not applied\n");
+		return 1;
+	}
+	smoke_composite_override = false;
+	smoke_options_updated = true;
+	run();
+	if (renderer->cmp.fs != default_fs || renderer->cmp.fsc != default_fsc ||
+	    renderer->cmp.system != default_system || renderer->cmp.colour_killer) {
+		fprintf(stderr, "composite machine defaults were not restored\n");
 		return 1;
 	}
 	struct keyboard_interface *keyboard = core->keyboard_interface;

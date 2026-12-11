@@ -23,7 +23,7 @@ to **Off** to restore Escape-as-BREAK behavior.
 The **TV & Picture** core-option category controls XRoar's video signal and
 rendering. TV Input defaults to Auto, preserving the selected machine's signal;
 RGB is supported only by the CoCo 3. Composite Renderer selects the composite
-decoder, Picture Area selects the visible crop, and Brightness, Contrast,
+decoder. Composite System, Sample Frequency, and Subcarrier Frequency configure the simulated renderer, and Colour Killer disables colour decoding when the signal lacks a colourburst. Picture Area selects the visible crop, and Brightness, Contrast,
 Saturation, and Hue adjust the rendered image. Numeric controls use 5-point
 steps and can be changed while running. Frontends without categorized core
 options show these settings in the regular core-options list.
