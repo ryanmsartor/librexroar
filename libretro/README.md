@@ -48,7 +48,7 @@ error. If saving a patch fails, the temporary tape is retained for recovery.
 
 Starting the core without content boots XRoar into BASIC. The existing Machine,
 RAM Size, and CPU Type options apply; Auto uses XRoar's first working profile
-and searches firmware in the frontend system directory. No default cartridge
+and searches firmware in the frontend system directory’s `xroar` subdirectory first, then the system directory. No default cartridge
 is attached during no-game startup.
 
 No-game startup can also use the BASIC ROM, Extended BASIC ROM, and 64K BASIC

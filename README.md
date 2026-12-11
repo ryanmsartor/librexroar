@@ -1,6 +1,8 @@
 # LibReXRoar
 A libretro port of the XRoar project.
 
+Place system firmware in the frontend system directory or its `xroar` subdirectory. The core searches `xroar` first, then the system directory.
+
 ## Default Controls
 
 | RetroPad control | Default emulated action |

@@ -352,24 +352,32 @@ static bool libretro_file_exists(const char *directory, const char *filename) {
 	return stat(path, &status) == 0 && S_ISREG(status.st_mode);
 }
 
+static bool firmware_exists(const char *directory, const char *filename) {
+	char subdirectory[4096];
+	int length = snprintf(subdirectory, sizeof(subdirectory), "%s/xroar", directory);
+	return (length >= 0 && (size_t)length < sizeof(subdirectory) &&
+		libretro_file_exists(subdirectory, filename)) ||
+		libretro_file_exists(directory, filename);
+}
+
 static const char *dos_candidate_machine(const char *dos_option,
 					 const char *system_directory) {
 	if (!dos_option || !system_directory || !*system_directory)
 		return NULL;
 	if (strcmp(dos_option, "DragonDOS") == 0 ||
 	    strcmp(dos_option, "DeltaDOS") == 0) {
-		if ((libretro_file_exists(system_directory, "d64_1.rom") ||
-		     libretro_file_exists(system_directory, "d64_2.rom") ||
-		     libretro_file_exists(system_directory, "d64rom1") ||
-		     libretro_file_exists(system_directory, "d64rom2")))
+		if ((firmware_exists(system_directory, "d64_1.rom") ||
+		     firmware_exists(system_directory, "d64_2.rom") ||
+		     firmware_exists(system_directory, "d64rom1") ||
+		     firmware_exists(system_directory, "d64rom2")))
 			return "dragon64";
-		if (libretro_file_exists(system_directory, "d32.rom"))
+		if (firmware_exists(system_directory, "d32.rom"))
 			return "dragon32";
 	}
 	if (strcmp(dos_option, "RS-DOS") == 0 ||
 	    strcmp(dos_option, "Becker RS-DOS") == 0) {
-		if (libretro_file_exists(system_directory, "bas13.rom") &&
-		    libretro_file_exists(system_directory, "extbas11.rom"))
+		if (firmware_exists(system_directory, "bas13.rom") &&
+		    firmware_exists(system_directory, "extbas11.rom"))
 			return "coco";
 	}
 	return NULL;
@@ -493,6 +501,7 @@ static bool start_xroar(const char *machine, bool no_game,
 	const char *ram_org = libretro_options_ram_org();
 	const char *ram_init = libretro_options_ram_init();
 	const char *vdg_type = libretro_options_vdg_type();
+	char rompath[8192];
 	char tape_pan_argument[16];
 	char tape_hysteresis_argument[16];
 	char tape_rewrite_gap_argument[16];
@@ -602,8 +611,13 @@ static bool start_xroar(const char *machine, bool no_game,
 	argv[argc++] = "-joy";
 	argv[argc++] = "joy0";
 	if (system_dir && *system_dir) {
+		int length = snprintf(rompath, sizeof(rompath), "%s/xroar:%s", system_dir, system_dir);
+		if (length < 0 || (size_t)length >= sizeof(rompath)) {
+			fprintf(stderr, "[xroar-libretro] System directory path is too long.\n");
+			return false;
+		}
 		argv[argc++] = "-rompath";
-		argv[argc++] = (char *)system_dir;
+		argv[argc++] = rompath;
 	}
 	if (load_path)
 		argv[argc++] = (char *)load_path;
