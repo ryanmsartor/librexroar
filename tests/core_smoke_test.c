@@ -518,6 +518,7 @@ disk_smoke_complete:
 	struct keyboard_interface *keyboard = core->keyboard_interface;
 	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_SELECT);
 	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_B);
+	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_DOWN);
 	smoke_joypad_buttons = 1u << RETRO_DEVICE_ID_JOYPAD_A;
 	input_run();
 	if (!smoke_key_pressed(keyboard, DSCAN_1) || !smoke_key_pressed(keyboard, DSCAN_SHIFT)) {
@@ -532,25 +533,22 @@ disk_smoke_complete:
 		return 1;
 	}
 	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_UP);
-	for (unsigned i = 0; i < 4; ++i)
-		smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_RIGHT);
+	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_UP);
 	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_A);
 	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_DOWN);
 	smoke_joypad_buttons = 1u << RETRO_DEVICE_ID_JOYPAD_A;
 	input_run();
-	if (!smoke_key_pressed(keyboard, DSCAN_5) || !smoke_key_pressed(keyboard, DSCAN_SHIFT)) {
+	if (!smoke_key_pressed(keyboard, DSCAN_1) || !smoke_key_pressed(keyboard, DSCAN_SHIFT)) {
 		fprintf(stderr, "OSK sticky Shift did not modify the next key\n");
 		return 1;
 	}
 	smoke_joypad_buttons = 0;
 	input_run();
-	if (smoke_key_pressed(keyboard, DSCAN_5) || smoke_key_pressed(keyboard, DSCAN_SHIFT)) {
+	if (smoke_key_pressed(keyboard, DSCAN_1) || smoke_key_pressed(keyboard, DSCAN_SHIFT)) {
 		fprintf(stderr, "OSK sticky Shift did not release\n");
 		return 1;
 	}
 	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_B);
-	for (unsigned i = 0; i < 4; ++i)
-		smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_LEFT);
 	smoke_osk_tap(input_run, RETRO_DEVICE_ID_JOYPAD_SELECT);
 	if (!smoke_tape_output_attached) {
 		fprintf(stderr, "tape output was not attached\n");
@@ -578,8 +576,8 @@ disk_smoke_complete:
 	for (unsigned i = 0; i < test_width * test_height; ++i)
 		opaque[i] = background;
 	draw_overlay(opaque, test_width, test_height);
-	if (opaque[0] != background || opaque[11 * test_width] != 0xff101820 ||
-	    opaque[36 * test_width + 7] != 0xffd08030) {
+	if (opaque[0] != background || opaque[45 * test_width] != 0xff101820 ||
+	    opaque[70 * test_width + 7] != 0xffd08030) {
 		fprintf(stderr, "opaque on-screen keyboard did not render as expected\n");
 		return 1;
 	}
