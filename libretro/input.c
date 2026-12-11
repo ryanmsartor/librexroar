@@ -51,38 +51,44 @@ enum {
 
 #define LIBRETRO_INPUT_ACTION_MAX RETRO_NUM_CORE_OPTION_VALUES_MAX
 #define OSK_CHAR(c) { NULL, (unsigned char)(c), true }
+#define OSK_UNICODE(c, text) { text, (unsigned char)(c), true }
 #define OSK_SCAN(s, text) { text, s, false }
-static const struct libretro_osk_key onscreen_keyboard_keys[6][10] = {
+static const struct libretro_osk_key onscreen_keyboard_keys[5][11] = {
 	{ OSK_CHAR('1'), OSK_CHAR('2'), OSK_CHAR('3'), OSK_CHAR('4'), OSK_CHAR('5'),
-	  OSK_CHAR('6'), OSK_CHAR('7'), OSK_CHAR('8'), OSK_CHAR('9'), OSK_CHAR('0') },
-	{ OSK_CHAR('Q'), OSK_CHAR('W'), OSK_CHAR('E'), OSK_CHAR('R'), OSK_CHAR('T'),
-	  OSK_CHAR('Y'), OSK_CHAR('U'), OSK_CHAR('I'), OSK_CHAR('O'), OSK_CHAR('P') },
-	{ OSK_CHAR('A'), OSK_CHAR('S'), OSK_CHAR('D'), OSK_CHAR('F'), OSK_CHAR('G'),
-	  OSK_CHAR('H'), OSK_CHAR('J'), OSK_CHAR('K'), OSK_CHAR('L'), OSK_CHAR(';') },
-	{ OSK_CHAR('Z'), OSK_CHAR('X'), OSK_CHAR('C'), OSK_CHAR('V'), OSK_CHAR('B'),
-	  OSK_CHAR('N'), OSK_CHAR('M'), OSK_CHAR(','), OSK_CHAR('.'), OSK_CHAR('/') },
-	{ OSK_SCAN(DSCAN_SPACE, "SPC"), OSK_SCAN(DSCAN_ENTER, "ENT"),
-	  OSK_SCAN(DSCAN_BACKSPACE, "BKS"), OSK_SCAN(DSCAN_CLEAR, "CLR"),
-	  OSK_SCAN(DSCAN_SHIFT, "SHF"), OSK_SCAN(DSCAN_BREAK, "BRK"),
-	  OSK_SCAN(DSCAN_LEFT, "LT"), OSK_SCAN(DSCAN_RIGHT, "RT"),
-	  OSK_SCAN(DSCAN_UP, "UP"), OSK_SCAN(DSCAN_DOWN, "DN") },
-	{ OSK_SCAN(DSCAN_CTRL, "CTRL"), OSK_SCAN(DSCAN_ALT, "ALT"),
+	  OSK_CHAR('6'), OSK_CHAR('7'), OSK_CHAR('8'), OSK_CHAR('9'), OSK_CHAR('0'),
+	  OSK_SCAN(DSCAN_BACKSPACE, "BKS") },
+	{ OSK_UNICODE('\t', "TAB"), OSK_CHAR('Q'), OSK_CHAR('W'), OSK_CHAR('E'),
+	  OSK_CHAR('R'), OSK_CHAR('T'), OSK_CHAR('Y'), OSK_CHAR('U'), OSK_CHAR('I'),
+	  OSK_CHAR('O'), OSK_CHAR('P') },
+	{ OSK_SCAN(DSCAN_F1, "F1"), OSK_CHAR('A'), OSK_CHAR('S'), OSK_CHAR('D'),
+	  OSK_CHAR('F'), OSK_CHAR('G'), OSK_CHAR('H'), OSK_CHAR('J'), OSK_CHAR('K'),
+	  OSK_CHAR('L'), OSK_CHAR(';') },
+	{ OSK_SCAN(DSCAN_F2, "F2"), OSK_CHAR('Z'), OSK_CHAR('X'), OSK_CHAR('C'),
+	  OSK_CHAR('V'), OSK_CHAR('B'), OSK_CHAR('N'), OSK_CHAR('M'), OSK_CHAR(','),
+	  OSK_SCAN(DSCAN_UP, "UP"), OSK_SCAN(DSCAN_ENTER, "ENT") },
+	{ OSK_SCAN(DSCAN_SHIFT, "SHF"), OSK_SCAN(DSCAN_CTRL, "CTRL"),
+	  OSK_SCAN(DSCAN_ALT, "ALT"), OSK_SCAN(DSCAN_BREAK, "BRK"),
+	  OSK_SCAN(DSCAN_CLEAR, "CLR"), OSK_SCAN(DSCAN_SPACE, "SPC"),
 	  OSK_SCAN(DSCAN_INVALID, ""), OSK_SCAN(DSCAN_INVALID, ""),
-	  OSK_SCAN(DSCAN_INVALID, ""), OSK_SCAN(DSCAN_INVALID, ""),
-	  OSK_SCAN(DSCAN_INVALID, ""), OSK_SCAN(DSCAN_INVALID, ""),
-	  OSK_SCAN(DSCAN_INVALID, ""), OSK_SCAN(DSCAN_INVALID, "") },
+	  OSK_SCAN(DSCAN_LEFT, "LT"), OSK_SCAN(DSCAN_DOWN, "DN"),
+	  OSK_SCAN(DSCAN_RIGHT, "RT") },
 };
-static const struct libretro_osk_key onscreen_keyboard_symbols[4][10] = {
-	{ OSK_CHAR('!'), OSK_CHAR('"'), OSK_CHAR('#'), OSK_CHAR('$'), OSK_CHAR('%'),
-	  OSK_CHAR('&'), OSK_CHAR('\''), OSK_CHAR('('), OSK_CHAR(')'), OSK_CHAR('*') },
-	{ OSK_CHAR('+'), OSK_CHAR(','), OSK_CHAR('-'), OSK_CHAR('.'), OSK_CHAR('/'),
-	  OSK_CHAR(':'), OSK_CHAR(';'), OSK_CHAR('<'), OSK_CHAR('='), OSK_CHAR('>') },
-	{ OSK_CHAR('?'), OSK_CHAR('@'), OSK_CHAR('['), OSK_CHAR('\\'), OSK_CHAR(']'),
-	  OSK_CHAR('^'), OSK_CHAR('_'), OSK_CHAR('`'), OSK_CHAR('{'), OSK_CHAR('|') },
-	{ OSK_CHAR('}'), OSK_CHAR('~'), OSK_CHAR('0'), OSK_CHAR('1'), OSK_CHAR('2'),
-	  OSK_CHAR('3'), OSK_CHAR('4'), OSK_CHAR('5'), OSK_CHAR('6'), OSK_CHAR('7') },
+static const struct libretro_osk_key onscreen_keyboard_symbols[4][11] = {
+	{ OSK_CHAR('1'), OSK_CHAR('2'), OSK_CHAR('3'), OSK_CHAR('4'), OSK_CHAR('5'),
+	  OSK_CHAR('6'), OSK_CHAR('7'), OSK_CHAR('8'), OSK_CHAR('9'), OSK_CHAR('0'),
+	  OSK_SCAN(DSCAN_BACKSPACE, "BKS") },
+	{ OSK_CHAR('!'), OSK_CHAR('@'), OSK_CHAR('#'), OSK_CHAR('$'), OSK_CHAR('%'),
+	  OSK_CHAR('^'), OSK_CHAR('&'), OSK_CHAR('*'), OSK_CHAR('('), OSK_CHAR(')'),
+	  OSK_CHAR('\'') },
+	{ OSK_CHAR('"'), OSK_CHAR('-'), OSK_CHAR('_'), OSK_CHAR('='), OSK_CHAR('+'),
+	  OSK_CHAR('`'), OSK_CHAR('~'), OSK_CHAR('|'), OSK_CHAR('['), OSK_CHAR(']'),
+	  OSK_CHAR('\\') },
+	{ OSK_CHAR(':'), OSK_CHAR('{'), OSK_CHAR('}'), OSK_CHAR('.'), OSK_CHAR('/'),
+	  OSK_CHAR('?'), OSK_CHAR(';'), OSK_CHAR('<'), OSK_CHAR('>'),
+	  OSK_SCAN(DSCAN_UP, "UP"), OSK_SCAN(DSCAN_ENTER, "ENT") },
 };
 #undef OSK_SCAN
+#undef OSK_UNICODE
 #undef OSK_CHAR
 
 #define INPUT_DESC(p, d, i, n, label) { p, d, i, n, label }
@@ -665,6 +671,58 @@ static unsigned onscreen_keyboard_navigation_state(void) {
 	return nav;
 }
 
+static const struct libretro_osk_key *onscreen_keyboard_key_at(unsigned row,
+							     unsigned column) {
+	if (row >= 5 || column >= 11)
+		return NULL;
+	if (onscreen_keyboard_symbols_visible && row < 4)
+		return &onscreen_keyboard_symbols[row][column];
+	return &onscreen_keyboard_keys[row][column];
+}
+
+static bool onscreen_keyboard_key_selectable(unsigned row, unsigned column) {
+	const struct libretro_osk_key *key = onscreen_keyboard_key_at(row, column);
+	return key && (key->unicode || key->value != DSCAN_INVALID);
+}
+
+static void onscreen_keyboard_normalize_column(void) {
+	if (onscreen_keyboard_key_selectable(onscreen_keyboard_row,
+					    onscreen_keyboard_column))
+		return;
+	unsigned best_column = 0;
+	unsigned best_distance = 12;
+	for (unsigned column = 0; column < 11; ++column) {
+		if (!onscreen_keyboard_key_selectable(onscreen_keyboard_row, column))
+			continue;
+		unsigned distance = column > onscreen_keyboard_column ?
+			column - onscreen_keyboard_column :
+			onscreen_keyboard_column - column;
+		if (distance < best_distance) {
+			best_distance = distance;
+			best_column = column;
+		}
+	}
+	onscreen_keyboard_column = best_column;
+}
+
+static void onscreen_keyboard_move_horizontal(int direction) {
+	for (unsigned offset = 1; offset <= 11; ++offset) {
+		unsigned column = direction > 0 ?
+			(onscreen_keyboard_column + offset) % 11 :
+			(onscreen_keyboard_column + 11 - offset) % 11;
+		if (onscreen_keyboard_key_selectable(onscreen_keyboard_row, column)) {
+			onscreen_keyboard_column = column;
+			return;
+		}
+	}
+}
+
+static void onscreen_keyboard_move_vertical(int direction) {
+	onscreen_keyboard_row = direction > 0 ?
+		(onscreen_keyboard_row + 1) % 5 : (onscreen_keyboard_row + 4) % 5;
+	onscreen_keyboard_normalize_column();
+}
+
 static void update_joypad_keys(void) {
 	struct keyboard_interface *keyboard = xroar.keyboard_interface;
 	++onscreen_keyboard_frame;
@@ -726,20 +784,22 @@ static void update_joypad_keys(void) {
 		}
 		bool b_pressed = joypad_target_pressed[RETRO_DEVICE_ID_JOYPAD_B] &&
 			!input_target_is_osk_toggle(RETRO_DEVICE_ID_JOYPAD_B);
-		if (b_pressed && !onscreen_keyboard_b_was_pressed)
+		if (b_pressed && !onscreen_keyboard_b_was_pressed) {
 			onscreen_keyboard_symbols_visible = !onscreen_keyboard_symbols_visible;
+			onscreen_keyboard_normalize_column();
+		}
 		onscreen_keyboard_b_was_pressed = b_pressed;
 		if (nav && nav != onscreen_keyboard_nav_previous) {
-			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_LEFT)) onscreen_keyboard_column = (onscreen_keyboard_column + 9) % 10;
-			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT)) onscreen_keyboard_column = (onscreen_keyboard_column + 1) % 10;
-			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_UP)) onscreen_keyboard_row = (onscreen_keyboard_row + 5) % 6;
-			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_DOWN)) onscreen_keyboard_row = (onscreen_keyboard_row + 1) % 6;
+			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_LEFT)) onscreen_keyboard_move_horizontal(-1);
+			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT)) onscreen_keyboard_move_horizontal(1);
+			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_UP)) onscreen_keyboard_move_vertical(-1);
+			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_DOWN)) onscreen_keyboard_move_vertical(1);
 			onscreen_keyboard_nav_repeat = 0;
 		} else if (nav && ++onscreen_keyboard_nav_repeat >= 8) {
-			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_LEFT)) onscreen_keyboard_column = (onscreen_keyboard_column + 9) % 10;
-			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT)) onscreen_keyboard_column = (onscreen_keyboard_column + 1) % 10;
-			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_UP)) onscreen_keyboard_row = (onscreen_keyboard_row + 5) % 6;
-			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_DOWN)) onscreen_keyboard_row = (onscreen_keyboard_row + 1) % 6;
+			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_LEFT)) onscreen_keyboard_move_horizontal(-1);
+			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT)) onscreen_keyboard_move_horizontal(1);
+			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_UP)) onscreen_keyboard_move_vertical(-1);
+			if (nav & (1u << RETRO_DEVICE_ID_JOYPAD_DOWN)) onscreen_keyboard_move_vertical(1);
 			onscreen_keyboard_nav_repeat = 4;
 		} else if (!nav) {
 			onscreen_keyboard_nav_repeat = 0;
@@ -747,9 +807,8 @@ static void update_joypad_keys(void) {
 		onscreen_keyboard_nav_previous = nav;
 		bool a_pressed = joypad_target_pressed[RETRO_DEVICE_ID_JOYPAD_A];
 		if (a_pressed && !onscreen_keyboard_a_was_pressed) {
-			const struct libretro_osk_key *key = onscreen_keyboard_symbols_visible && onscreen_keyboard_row < 4 ?
-				&onscreen_keyboard_symbols[onscreen_keyboard_row][onscreen_keyboard_column] :
-				&onscreen_keyboard_keys[onscreen_keyboard_row][onscreen_keyboard_column];
+			const struct libretro_osk_key *key = onscreen_keyboard_key_at(
+				onscreen_keyboard_row, onscreen_keyboard_column);
 			if ((!key->unicode && key->value == DSCAN_INVALID) ||
 			    (key->unicode &&
 			    keyboard->keymap.unicode_to_dkey[key->value].dk_key == DSCAN_INVALID &&
@@ -1112,9 +1171,9 @@ static uint8_t osk_glyph(char c, unsigned row) {
 	case '^': { static const uint8_t g[5] = {2,5,0,0,0}; return g[row]; }
 	case '_': { static const uint8_t g[5] = {0,0,0,0,7}; return g[row]; }
 	case '`': { static const uint8_t g[5] = {4,2,0,0,0}; return g[row]; }
-	case '{': { static const uint8_t g[5] = {1,2,4,2,1}; return g[row]; }
+	case '{': { static const uint8_t g[5] = {1,2,6,2,1}; return g[row]; }
 	case '|': { static const uint8_t g[5] = {2,2,2,2,2}; return g[row]; }
-	case '}': { static const uint8_t g[5] = {4,2,1,2,4}; return g[row]; }
+	case '}': { static const uint8_t g[5] = {4,2,3,2,4}; return g[row]; }
 	case '~': { static const uint8_t g[5] = {0,3,6,0,0}; return g[row]; }
 	case ';': { static const uint8_t g[5] = {0,2,0,2,4}; return g[row]; }
 	case ',': { static const uint8_t g[5] = {0,0,0,2,4}; return g[row]; }
@@ -1161,11 +1220,11 @@ void libretro_input_draw_overlay(uint32_t *frame, unsigned width, unsigned heigh
 	if (!onscreen_keyboard_visible || width < 180 || height < 180)
 		return;
 	enum { margin = 6, gap = 2, tile_height = 22,
-	       overlay_max_height = 25 + 6 * tile_height + 5 * gap + 2 * margin };
-	unsigned tile_width = (width - 2 * margin - 9 * gap) / 10;
+	       overlay_max_height = 25 + 5 * tile_height + 4 * gap + 2 * margin };
+	unsigned tile_width = (width - 2 * margin - 10 * gap) / 11;
 	if (tile_width < 10)
 		return;
-	unsigned panel_height = 25 + 6 * tile_height + 5 * gap + margin;
+	unsigned panel_height = 25 + 5 * tile_height + 4 * gap + margin;
 	unsigned panel_y = height > panel_height + margin ? height - panel_height - margin : 0;
 	unsigned overlay_height = panel_height + margin;
 	if (overlay_height > height - panel_y)
@@ -1200,30 +1259,33 @@ void libretro_input_draw_overlay(uint32_t *frame, unsigned width, unsigned heigh
 		osk_text(frame, width, height, margin + 3, panel_y + 7,
 			 onscreen_keyboard_symbols_visible ? "A TYPE B LETTERS" : "A TYPE B SYMBOLS", 0xffffffff);
 		unsigned grid_y = panel_y + 24;
-		for (unsigned row = 0; row < 6; ++row) {
-			for (unsigned col = 0; col < 10; ++col) {
-				const struct libretro_osk_key *key = onscreen_keyboard_symbols_visible && row < 4 ?
-					&onscreen_keyboard_symbols[row][col] : &onscreen_keyboard_keys[row][col];
+		for (unsigned row = 0; row < 5; ++row) {
+			for (unsigned col = 0; col < 11; ++col) {
+				const struct libretro_osk_key *key = onscreen_keyboard_key_at(row, col);
+				if (!key || (!key->unicode && key->value == DSCAN_INVALID))
+					continue;
 				unsigned x = margin + col * (tile_width + gap);
+				unsigned key_width = row == 4 && col == 5 ?
+					3 * tile_width + 2 * gap : tile_width;
 				unsigned y = grid_y + row * (tile_height + gap);
 				bool selected = row == onscreen_keyboard_row && col == onscreen_keyboard_column;
 				bool latched = !key->unicode &&
 					((key->value == DSCAN_SHIFT && onscreen_keyboard_shift_latched) ||
 					 (key->value == DSCAN_CTRL && onscreen_keyboard_ctrl_latched) ||
 					 (key->value == DSCAN_ALT && onscreen_keyboard_alt_latched));
-				osk_fill(frame, width, height, x, y, tile_width, tile_height,
+				osk_fill(frame, width, height, x, y, key_width, tile_height,
 					 latched ? 0xff308060 : selected ? 0xffd08030 : 0xff304050);
-				osk_fill(frame, width, height, x, y, tile_width, 1, 0xff90a0b0);
-				osk_fill(frame, width, height, x, y + tile_height - 1, tile_width, 1,
+				osk_fill(frame, width, height, x, y, key_width, 1, 0xff90a0b0);
+				osk_fill(frame, width, height, x, y + tile_height - 1, key_width, 1,
 					 0xff080c10);
 				bool unavailable = key->unicode && xroar.keyboard_interface &&
 					xroar.keyboard_interface->keymap.unicode_to_dkey[key->value].dk_key == DSCAN_INVALID &&
 					xroar.keyboard_interface->keymap.unicode_to_dkey[key->value].dk_mod == 0;
 				char character_label[2] = { (char)key->value, '\0' };
-				const char *label = key->unicode ? character_label : key->label;
+				const char *label = key->label ? key->label : character_label;
 				unsigned label_width = (unsigned)strlen(label) * 8 - 2;
-				unsigned label_x = x + (tile_width > label_width ?
-					(tile_width - label_width) / 2 : 1);
+				unsigned label_x = x + (key_width > label_width ?
+					(key_width - label_width) / 2 : 1);
 				osk_text(frame, width, height, label_x, y + (tile_height - 10) / 2,
 					 label, unavailable ? 0xff788088 : 0xffffffff);
 			}
