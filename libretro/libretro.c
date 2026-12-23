@@ -51,6 +51,44 @@ void libretro_cancel_disk_auto_run(void) {
 	libretro_input_clear_type_text();
 }
 
+static void schedule_disk_auto_run(const char *path, int selection) {
+	bool binary = selection >= 10 && selection < 20;
+	unsigned file_index = selection == 0 || selection == 10 ?
+		0 : (unsigned)(binary ? selection - 10 : selection);
+	char program[sizeof(auto_run_command)];
+	bool found = false;
+
+	if (selection == LIBRETRO_DISK_AUTO_RUN_PREFER_BASIC) {
+		unsigned basic_count = libretro_disk_count_programs(path, false);
+		if (basic_count == 1) {
+			found = libretro_disk_find_program(
+				path, false, 0, program, sizeof(program));
+		} else if (basic_count == 0 &&
+			   libretro_disk_count_programs(path, true) == 1) {
+			binary = true;
+			found = libretro_disk_find_program(
+				path, true, 0, program, sizeof(program));
+		}
+	} else {
+		found = libretro_disk_find_program(
+			path, binary, file_index, program, sizeof(program));
+	}
+
+	char command[sizeof(auto_run_command) + 16];
+	int length = found ?
+		snprintf(command, sizeof(command),
+			 binary ? "LOADM\"%s\":EXEC\n" : "RUN\"%s\"\n",
+			 program) :
+		snprintf(command, sizeof(command), "DIR\n");
+	if (length > 0 && (size_t)length < sizeof(command)) {
+		memcpy(auto_run_command, command, (size_t)length + 1);
+		auto_run_delay_frames = 300;
+	} else {
+		auto_run_command[0] = '\0';
+		auto_run_delay_frames = 0;
+	}
+}
+
 static void configure_frameskip(void) {
 	int selected_frameskip = libretro_options_frameskip();
 	if (frameskip_configured && selected_frameskip == configured_frameskip)
@@ -485,7 +523,8 @@ void retro_get_system_av_info(struct retro_system_av_info *info) {
 
 void retro_reset(void) {
 	if (initialized) {
-		libretro_cancel_disk_auto_run();
+		libretro_input_clear_type_text();
+		auto_run_delay_frames = auto_run_command[0] ? 300 : 0;
 		if (tape_output_path[0] && xroar.tape_interface)
 			tape_close_writing(xroar.tape_interface);
 		(void)tape_patch_save();
@@ -688,26 +727,8 @@ bool retro_load_game(const struct retro_game_info *game) {
 			   (xroar_filetype_by_ext(base_disk_path) == FILETYPE_VDK ||
 			    xroar_filetype_by_ext(base_disk_path) == FILETYPE_JVC)) {
 			int selection = libretro_options_disk_auto_run_program();
-			if (selection >= 0) {
-				bool binary = selection >= 10;
-				unsigned file_index = selection == 0 || selection == 10 ?
-					0 : (unsigned)(binary ? selection - 10 : selection);
-				char program[sizeof(auto_run_command)];
-				char command[sizeof(auto_run_command) + 16];
-				bool found = libretro_disk_find_program(
-					load_path, binary, file_index, program, sizeof(program));
-				int length = found ?
-					snprintf(command, sizeof(command),
-						 binary ? "LOADM\"%s\":EXEC\n" :
-							  "RUN\"%s\"\n", program) :
-					snprintf(command, sizeof(command), "DIR\n");
-				if (length > 0 && (size_t)length < sizeof(command)) {
-					memcpy(auto_run_command, command, (size_t)length + 1);
-					auto_run_delay_frames = 300;
-				} else {
-					auto_run_command[0] = '\0';
-				}
-			}
+			if (selection >= 0)
+				schedule_disk_auto_run(load_path, selection);
 		}
 	}
 	char detected_machine[32];
@@ -777,7 +798,6 @@ void retro_run(void) {
 	if (auto_run_delay_frames > 0 && --auto_run_delay_frames == 0) {
 		if (!libretro_input_type_text(auto_run_command))
 			fprintf(stderr, "[xroar-libretro] Could not queue the disk auto-run command.\n");
-		auto_run_command[0] = '\0';
 	}
 	libretro_input_run();
 	unsigned frame_rate = libretro_video_frame_rate();

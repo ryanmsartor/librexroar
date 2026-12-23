@@ -17,6 +17,7 @@
 #define LIBRETRO_VIDEO_MAX_HEIGHT 552
 #define LIBRETRO_INPUT_TARGET_COUNT 16
 #define LIBRETRO_ANALOG_STICK_COUNT 2
+#define LIBRETRO_DISK_AUTO_RUN_PREFER_BASIC 20
 
 void libretro_options_set_environment(retro_environment_t cb);
 bool libretro_options_update_visibility(void);
@@ -103,6 +104,7 @@ const char *libretro_disk_mounted_path(void);
 bool libretro_disk_find_program(const char *path, bool binary,
 				unsigned file_index, char *name,
 				size_t name_size);
+unsigned libretro_disk_count_programs(const char *path, bool binary);
 void libretro_disk_save_patches(void);
 
 #endif

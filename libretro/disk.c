@@ -458,10 +458,11 @@ const char *libretro_disk_mounted_path(void) {
 	return disk_mounted_path[0] ? disk_mounted_path : NULL;
 }
 
-bool libretro_disk_find_program(const char *path, bool binary,
-				unsigned file_index, char *name,
-				size_t name_size) {
-	if (!path || !name || name_size == 0)
+static bool disk_find_program_internal(const char *path, bool binary,
+				       unsigned file_index, char *name,
+				       size_t name_size,
+				       unsigned *program_count) {
+	if (!path)
 		return false;
 	struct vdisk *disk = vdisk_load(path);
 	if (!disk)
@@ -523,20 +524,37 @@ bool libretro_disk_find_program(const char *path, bool binary,
 			if (file_index > 0 && file_count == file_index) {
 				memcpy(candidate, filename, sizeof(candidate));
 				selected = true;
-				break;
 			}
 		}
-		if (selected)
-			break;
 	}
 	vdisk_ctx_free(ctx);
 	vdisk_unref(disk);
-	if ((file_index == 0 && file_count != 1) ||
-	    (file_index > 0 && !selected) ||
-	    strlen(candidate) + 1 > name_size)
+	if (program_count)
+		*program_count = file_count;
+	if (file_index == 0)
+		selected = file_count == 1;
+	if (!selected)
 		return false;
-	memcpy(name, candidate, strlen(candidate) + 1);
+	if (name) {
+		if (strlen(candidate) + 1 > name_size)
+			return false;
+		memcpy(name, candidate, strlen(candidate) + 1);
+	}
 	return true;
+}
+
+bool libretro_disk_find_program(const char *path, bool binary,
+				unsigned file_index, char *name,
+				size_t name_size) {
+	return name && name_size > 0 &&
+	       disk_find_program_internal(path, binary, file_index, name,
+					  name_size, NULL);
+}
+
+unsigned libretro_disk_count_programs(const char *path, bool binary) {
+	unsigned count = 0;
+	(void)disk_find_program_internal(path, binary, 0, NULL, 0, &count);
+	return count;
 }
 
 void libretro_disk_save_patches(void) {

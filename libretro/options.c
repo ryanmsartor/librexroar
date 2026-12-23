@@ -193,9 +193,9 @@ static struct retro_core_option_v2_definition core_options_v2_definitions[] = {
 	{
 		.key = "xroar_disk_auto_run_program",
 		.desc = "Auto-run disk program",
-		.info = "Auto runs only if exactly one matching program exists; numbered choices select a BASIC or BIN entry in directory order. If no selection matches, the core types DIR. Reload content to apply.",
+		.info = "Auto prefers a single BASIC file and falls back to a single BIN file only when no BASIC files exist. Multiple files or an unavailable numbered choice show DIR. Reload content to apply.",
 		.category_key = "media",
-		.default_value = "Off",
+		.default_value = "Auto (BASIC, then BIN)",
 	},
 	{
 		.key = "xroar_audio_channels",
@@ -549,6 +549,7 @@ static const struct retro_core_option_value disk_auto_sd_option_values[] = {
 };
 static const struct retro_core_option_value disk_auto_run_program_option_values[] = {
 	{ "Off", NULL },
+	{ "Auto (BASIC, then BIN)", NULL },
 	{ "Auto BASIC (only if one)", NULL },
 	{ "BASIC File 1", NULL },
 	{ "BASIC File 2", NULL },
@@ -1363,6 +1364,8 @@ int libretro_options_disk_auto_run_program(void) {
 	const char *value = libretro_options_get("xroar_disk_auto_run_program");
 	if (!value || strcmp(value, "Off") == 0)
 		return -1;
+	if (strcmp(value, "Auto (BASIC, then BIN)") == 0)
+		return LIBRETRO_DISK_AUTO_RUN_PREFER_BASIC;
 	if (strcmp(value, "Auto BASIC (only if one)") == 0)
 		return 0;
 	if (strncmp(value, "BASIC File ", 11) == 0 &&
